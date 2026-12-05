@@ -42,7 +42,7 @@ An instance of a definition is a leaf: its record holds only its `type` and its 
 
 - two instances with the same props have records that differ only by `name`;
 - a graph has one definition table. Turning an instance back into an inline subnet (`instanceToSubnet`) moves any definitions nested in its definition graph into that outer table, skipping identities already there; an inline subnet has no table of its own. Converting that subnet again therefore gives a definition without the nested table, so its hash differs from the original's. This is intended: a hash-preserving round trip is not a goal;
-- a node's hash is not a render-cache key by itself: what an unchanged instance renders also depends on its definition's hash and on the contexts above it, and a `meta`-only change alters the hash without altering what is computed or drawn.
+- the content hash alone is not an evaluation or render cache key, for two reasons. What an unchanged instance computes or draws also depends on its definition's hash and on the contexts above it. And because `meta` is hashed, moving a node changes its hash and the hash of every ancestor up to the root without changing what is computed or drawn.
 
 This is a tree of hashes: comparing two versions walks only the subtrees whose hashes differ.
 
