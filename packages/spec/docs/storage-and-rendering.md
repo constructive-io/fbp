@@ -41,7 +41,7 @@ The digest is SHA-256 over the UTF-8 bytes of the canonical form, written as low
 An instance of a definition is a leaf: its record holds only its `type` and its own `props`. The definition body is hashed once, in the graph's `definitions`, not once per instance. So:
 
 - two instances with the same props have records that differ only by `name`;
-- the definition hash covers its original inner graph; inlining and re-extracting an instance is not a general hash-preserving round trip (see Notes on fbp#16);
+- a graph has one definition table. Turning an instance back into an inline subnet (`instanceToSubnet`) moves any definitions nested in its definition graph into that outer table, skipping identities already there; an inline subnet has no table of its own. Converting that subnet again therefore gives a definition without the nested table, so its hash differs from the original's. This is intended: a hash-preserving round trip is not a goal;
 - a node's hash is not a render-cache key by itself: what an unchanged instance renders also depends on its definition's hash and on the contexts above it, and a `meta`-only change alters the hash without altering what is computed or drawn.
 
 This is a tree of hashes: comparing two versions walks only the subtrees whose hashes differ.
