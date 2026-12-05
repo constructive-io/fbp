@@ -144,4 +144,93 @@ describe('subnets and promoted parameters', () => {
       expect.objectContaining({ code: 'CYCLE_DETECTED' })
     ]);
   });
+
+  it('a collapsed branch arm stays dark when the branch goes the other way, and inner nodes run once', async () => {
+    let runs = 0;
+    const defs: NodeDefinitionWithImpl[] = [
+      ...mathDefinitions,
+      {
+        context: 'js', category: 't', name: 'pick',
+        inputs: [], outputs: [{ name: 'yes', type: 'number' }, { name: 'no', type: 'number' }],
+        props: [{ name: 'take', type: 'string' }],
+        impl: (_inputs, props) => ({ [props.take]: 1 })
+      },
+      {
+        context: 'js', category: 't', name: 'tap',
+        inputs: [{ name: 'in', type: 'number' }],
+        outputs: [{ name: 'out', type: 'number' }, { name: 'runs', type: 'number' }],
+        props: [],
+        impl: inputs => ({ out: inputs.in, runs: ++runs })
+      },
+      {
+        context: 'js', category: 't', name: 'either',
+        inputs: [{ name: 'a', type: 'number', optional: true }, { name: 'b', type: 'number', optional: true }],
+        outputs: [{ name: 'value', type: 'string' }],
+        props: [],
+        impl: inputs => ({ value: 'a' in inputs ? 'yes arm' : 'b' in inputs ? 'no arm' : 'neither' })
+      }
+    ];
+    const branch = (take: string): Graph => createSubnet<Graph>({
+      name: 'branch',
+      context: 'js',
+      nodes: [
+        { name: 'pick', type: 't:pick', props: [{ name: 'take', value: take }] },
+        { name: 'onYes', type: 't:tap' },
+        { name: 'onNo', type: 't:tap' },
+        { name: 'join', type: 't:either' },
+        { name: 'count', type: 'math:add' }
+      ],
+      edges: [
+        { src: { node: 'pick', port: 'yes' }, dst: { node: 'onYes', port: 'in' } },
+        { src: { node: 'pick', port: 'no' }, dst: { node: 'onNo', port: 'in' } },
+        { src: { node: 'onYes', port: 'out' }, dst: { node: 'join', port: 'a' } },
+        { src: { node: 'onNo', port: 'out' }, dst: { node: 'join', port: 'b' } },
+        { src: { node: 'onNo', port: 'out' }, dst: { node: 'count', port: 'a' } },
+        { src: { node: 'onNo', port: 'runs' }, dst: { node: 'count', port: 'b' } }
+      ]
+    }, '/', 'arm', ['onNo']);
+
+    const result = (take: string, outputNode: string, outputPort: string) =>
+      evaluate(branch(take), { definitions: defs, outputNode, outputPort });
+
+    expect(await result('yes', 'join', 'value')).toBe('yes arm');
+    expect(runs).toBe(1); // onYes only: the collapsed onNo stayed dark
+    expect(await result('no', 'join', 'value')).toBe('no arm');
+    expect(runs).toBe(2);
+    // the subnet has two outputs (out = 1, runs = 3); the node inside ran once for both
+    expect(await result('no', 'count', 'sum')).toBe(4);
+    expect(runs).toBe(3);
+  });
+
+  it('two props can read the same prop by reference, and an absolute reference loop is reported', async () => {
+    const shared: Graph = {
+      name: 'shared',
+      context: 'js',
+      nodes: [
+        { name: 'settings', type: 'const:number', props: [{ name: 'value', value: 4 }] },
+        { name: 'x', type: 'const:number', props: [{ name: 'value', value: { ref: '/settings.value' } }] },
+        { name: 'y', type: 'const:number', props: [{ name: 'value', value: { ref: './settings.value' } }] },
+        { name: 'sum', type: 'math:add' }
+      ],
+      edges: [
+        { src: { node: 'x', port: 'value' }, dst: { node: 'sum', port: 'a' } },
+        { src: { node: 'y', port: 'value' }, dst: { node: 'sum', port: 'b' } }
+      ]
+    };
+    expect(await run(shared, 'sum', 'sum')).toBe(8);
+
+    const loop: Graph = {
+      name: 'loop',
+      context: 'js',
+      nodes: [
+        { name: 'a', type: 'const:number', props: [{ name: 'value', value: { ref: '/b' } }] },
+        { name: 'b', type: 'const:number', props: [{ name: 'value', value: { ref: '/a' } }] }
+      ],
+      edges: []
+    };
+    await expect(run(loop, 'a', 'value')).rejects.toThrow('contains a cycle');
+    expect(validateGraph(loop, { definitions: mathDefinitions })).toEqual([
+      expect.objectContaining({ code: 'CYCLE_DETECTED' })
+    ]);
+  });
 });

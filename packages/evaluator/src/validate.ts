@@ -133,14 +133,14 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
   // contains itself is reported instead of recursed into forever.
   const assetStack: { key: string; node: string }[] = [];
 
-  const visit = (g: Graph, pathPrefix: string): void => {
+  const visit = (g: Graph, pathPrefix: string, scope: string[] = []): void => {
     // Definitions can be embedded per-graph (digital assets carry their own).
     registerDefs(g.definitions);
 
     const graphContext = g.context || '';
     const connected = connectedPorts(g.edges ?? []);
 
-    const cycle = findCycle((g.nodes ?? []).map(n => n.name), [...(g.edges ?? []), ...refEdges(g.nodes ?? [])]);
+    const cycle = findCycle((g.nodes ?? []).map(n => n.name), [...(g.edges ?? []), ...refEdges(g.nodes ?? [], scope)]);
     if (cycle) {
       const path = cycle.map(name => qualify(pathPrefix, name));
       errors.push({
