@@ -84,6 +84,11 @@ describe('literal values', () => {
     };
     expect(await run(graph, 'card', 'a')).toEqual({ ref: 'outer' });
     expect(await run(graph, 'card', 'b')).toEqual({ ref: 'inner' });
+
+    const stored = defineSubnet(graph, '/card', { context: 'js', category: 'ui', name: 'card' });
+    expect(stored.definitions![0].props).toEqual([{ name: 'given' }, { name: 'kept', default: { ref: 'inner' } }]);
+    expect(await run(stored, 'card', 'a')).toEqual({ ref: 'outer' });
+    expect(await run(stored, 'card', 'b')).toEqual({ ref: 'inner' });
   });
 });
 

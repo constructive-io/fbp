@@ -19,7 +19,7 @@
 import { getNode, getNodes, insertNode, updateNodeAtPath } from './api';
 import { definitionKey, definitionType, findDefinition, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions, SUBNET } from './definitions';
 import { getParentPath, isRootPath, joinPath, parsePath } from './path';
-import { findRefs, isRef, movedPath, relativeRef, resolveRef, rewriteRefs } from './refs';
+import { findRefs, isRef, movedPath, plainValue, relativeRef, resolveRef, rewriteRefs, storedValue } from './refs';
 import type { Edge, Graph, Node, NodeDefinition, PortDef, PropDef, PropValue } from './types';
 
 
@@ -100,7 +100,7 @@ export function derivePropDefinitions(scope: ScopeLike): PropDef[] {
     const def: PropDef = { name: boundaryName(node) };
     if (props.dataType !== undefined) def.type = props.dataType;
     for (const field of PROP_FIELDS) {
-      if (props[field] !== undefined) (def as any)[field] = props[field];
+      if (props[field] !== undefined) (def as any)[field] = field === 'default' ? plainValue(props[field]) : props[field];
     }
     return def;
   });
@@ -439,7 +439,7 @@ export function promoteParam<G extends Graph>(graph: G, nodePath: string, propNa
     const fields: Record<string, any> = {
       propName: as,
       dataType: definition?.type,
-      ...Object.fromEntries(PROP_FIELDS.map(field => [field, definition?.[field]])),
+      ...Object.fromEntries(PROP_FIELDS.map(field => [field, field === 'default' ? storedValue(definition?.default) : definition?.[field]])),
       ...Object.fromEntries(Object.entries(form).filter(([, value]) => value !== undefined))
     };
     if (stored !== undefined && !isRef(stored)) fields.default = stored;

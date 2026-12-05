@@ -15,6 +15,7 @@ import {
   paramValues,
   plainValue,
   renameNode,
+  setParam,
   storedValue
 } from '../src';
 
@@ -62,9 +63,21 @@ describe('literal values', () => {
 
   it('parameter panels and checks see the content', () => {
     const defs = [{ name: 'props', type: 'object' }, { name: 'count', type: 'number' }];
-    expect(paramValues(graph.nodes[1], defs)).toEqual({ props: { ref: './body' } });
+    expect(paramValues(graph.nodes[1], defs, () => 'resolved')).toEqual({ props: { ref: './body' } });
     expect(checkParam(defs[0], { literal: { ref: './body' } })).toBeNull();
     expect(checkParam(defs[1], { literal: 'three' })).toMatch(/must be a number/);
+  });
+
+  it('a panel that reads a value and saves it back stores it unchanged', () => {
+    const def = { name: 'props', type: 'object' };
+    const shown = paramValues(graph.nodes[1], [def]).props;
+    expect(shown).toEqual({ literal: { ref: './body' } });
+    const cleared = setParam(graph, '/fragment', def, undefined);
+    expect(setParam(cleared, '/fragment', def, shown)).toEqual(graph);
+    // A default that is shaped like a reference is shown escaped, and saving it stores nothing.
+    const defaulted = { ...def, default: { ref: 'body' } };
+    expect(paramValues(cleared.nodes[1], [defaulted])).toEqual({ props: { literal: { ref: 'body' } } });
+    expect(setParam(cleared, '/fragment', defaulted, { literal: { ref: 'body' } })).toEqual(cleared);
   });
 
   it('is valid stored data and is hashed as stored', () => {
