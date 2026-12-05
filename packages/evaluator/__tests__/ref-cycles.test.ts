@@ -59,4 +59,26 @@ describe('references that loop through a subnet', () => {
     expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
     expect(await run(graph, 'sub')).toBe(10);
   });
+
+  it('a typed reference that a wire overrides is not read, so it is not a cycle', async () => {
+    const graph = page(
+      [
+        { name: 'rate', type: 'const:number', props: [{ name: 'value', value: 5 }] },
+        {
+          ...subnet('sub', '/double'),
+          nodes: [
+            { name: 'in', type: 'core:graphInput', props: [{ name: 'default', value: 2 }] },
+            { name: 'rate', type: 'core:graphInput' },
+            { name: 'times', type: 'math:multiply', props: [{ name: 'b', value: { ref: '/double' } }] },
+            { name: 'out', type: 'core:graphOutput' }
+          ],
+          edges: [edge('in', 'value', 'times', 'a'), edge('rate', 'value', 'times', 'b'), edge('times', 'product', 'out', 'value')]
+        },
+        { name: 'double', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+      ],
+      [edge('rate', 'value', 'sub', 'rate'), edge('sub', 'out', 'double', 'a')]
+    );
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await evaluate(graph, { definitions: mathDefinitions, outputNode: 'double', outputPort: 'sum' })).toBe(11);
+  });
 });

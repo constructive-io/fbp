@@ -5,7 +5,7 @@ import {
 import type { Edge, Graph, Node, NodeDefinition } from '@fbp/spec';
 
 import { findCycle, formatCycle } from './cycles';
-import { refEdges } from './evaluate';
+import { refEdges, wiringOf } from './evaluate';
 import type { NodeDefinitionWithImpl } from './types';
 
 /**
@@ -137,7 +137,10 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
     const graphContext = g.context || '';
     const connected = connectedPorts(g.edges ?? []);
 
-    const cycle = findCycle((g.nodes ?? []).map(n => n.name), [...(g.edges ?? []), ...refEdges(g.nodes ?? [], scope)]);
+    const cycle = findCycle((g.nodes ?? []).map(n => n.name), [
+      ...(g.edges ?? []),
+      ...refEdges(g.nodes ?? [], scope, wiringOf(g.edges ?? [], graphContext, defMap))
+    ]);
     if (cycle) {
       const path = cycle.map(name => qualify(pathPrefix, name));
       errors.push({
