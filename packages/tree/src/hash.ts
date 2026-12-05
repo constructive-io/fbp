@@ -18,11 +18,12 @@ function ordered(value: unknown): Json {
   if (Array.isArray(value)) return value.map(ordered);
   if (value === null || typeof value !== 'object') return (value ?? null) as Json;
   const record = value as Record<string, unknown>;
-  const out: Record<string, Json> = {};
-  for (const key of Object.keys(record).sort()) {
-    if (record[key] !== undefined) out[key] = ordered(record[key]);
-  }
-  return out;
+  return Object.fromEntries(
+    Object.keys(record)
+      .sort()
+      .filter(key => record[key] !== undefined)
+      .map(key => [key, ordered(record[key])])
+  );
 }
 
 export const hashText = (text: string): string => bytesToHex(sha256(utf8ToBytes(text)));

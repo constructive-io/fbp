@@ -27,6 +27,12 @@ describe('canonical form', () => {
   it('sorts keys, drops undefined and keeps array order', () => {
     expect(canonical({ b: [2, 1], a: undefined, c: { z: null, y: 'x' } })).toBe('{"b":[2,1],"c":{"y":"x","z":null}}');
   });
+
+  it('keeps a key named __proto__', () => {
+    const value = JSON.parse('{"__proto__":1,"a":2}');
+    expect(canonical(value)).toBe('{"__proto__":1,"a":2}');
+    expect(hashOf(value)).not.toBe(hashOf({ a: 2 }));
+  });
 });
 
 describe('hashes', () => {
@@ -94,6 +100,16 @@ describe('storage', () => {
     await storage.save('main', root);
     expect(Object.keys(session.entries)).toEqual([`objects/${hashOf(nodeAt(root, '/workspace'))}`]);
     expect(Object.keys(disk.entries)).toHaveLength(5);
+    expect(hashOf(await storage.load('main'))).toBe(hashOf(root));
+  });
+
+  it('writes a moved subtree into the backends of its new paths', async () => {
+    const [disk, session] = [memoryBackend(), memoryBackend()];
+    const storage = createStorage({ '/': disk, '/b/x': session });
+    const moved = { name: 'a', nodes: [{ name: 'x', value: 1 }] };
+    await storage.save('main', { nodes: [moved] });
+    const root = { nodes: [{ ...moved, name: 'b' }] };
+    await storage.save('main', root);
     expect(hashOf(await storage.load('main'))).toBe(hashOf(root));
   });
 

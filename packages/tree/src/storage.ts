@@ -72,7 +72,9 @@ export function createStorage(target: Backend | Mounts, hasher: Hasher = createH
     const backend = backendAt(path);
     let seen = written.get(backend);
     if (!seen) written.set(backend, (seen = new Set()));
-    if (seen.has(hash)) return hash;
+    // A subtree already written here is complete only if nothing under this path is mounted elsewhere.
+    if (seen.has(hash) && !points.some(point => point.startsWith(path === '/' ? '/' : `${path}/`) && point !== path))
+      return hash;
     await Promise.all((node.nodes ?? []).map(child => write(child, joinPath(path, child.name))));
     const key = `objects/${hash}`;
     if ((await backend.read(key)) === undefined) await backend.write(key, hasher.objectOf(node));
