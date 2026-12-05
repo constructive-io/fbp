@@ -141,10 +141,13 @@ export function createStore<T extends TreeNode>(initial: T, options: StoreOption
     reset(next) {
       if (open !== undefined) throw new Error('Cannot reset inside a transaction');
       const before = root;
+      const forgot = same(before, next) && undone.length + redone.length > 0;
       root = next;
       undone = [];
       redone = [];
       commit(before, false);
+      // Equal content with its history gone still changes what the root's listeners can undo.
+      if (forgot) for (const { path, listener } of [...subscriptions]) if (path === '/') listener();
     },
     save(ref) {
       if (!storage) throw new Error('The store has no storage');

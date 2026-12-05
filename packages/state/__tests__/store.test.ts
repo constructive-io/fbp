@@ -83,6 +83,17 @@ describe('store', () => {
     expect(store.canUndo()).toBe(false);
   });
 
+  it('tells root listeners when a reset to equal content clears the history', () => {
+    const store = createStore(tree());
+    store.set('/graph/price', { value: 4 });
+    store.undo();
+    const listener = jest.fn();
+    store.subscribe('/', listener);
+    store.reset(tree());
+    expect(store.canRedo()).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
   it('brings back untracked nodes under a parent that undo removed', () => {
     const store = createStore(tree(), { untracked: ['/panel/view'] });
     store.set('/panel', { nodes: [] });
