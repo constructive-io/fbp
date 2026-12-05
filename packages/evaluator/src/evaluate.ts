@@ -48,17 +48,21 @@ interface Scope {
 /**
  * A `{ ref }` to a sibling node's value is a dependency, like an edge.
  * `scopePath` is where `nodes` live, so absolute references are recognised too.
+ *
+ * A reference held anywhere inside an inline subnet is a dependency of that subnet: to produce
+ * its outputs the subnet reads what its inner nodes refer to. So an inner node that refers to
+ * the subnet enclosing it, or to a sibling fed by that subnet, is a cycle like any other.
  */
 export function refEdges(nodes: Node[], scopePath: string[] = []): Edge[] {
   const names = new Set(nodes.map(n => n.name));
   const scope = joinPath(scopePath);
   const edges: Edge[] = [];
-  for (const node of nodes) {
-    for (const prop of node.props ?? []) {
+  const collect = (holder: Node, holderScope: string[], dependent: string) => {
+    for (const prop of holder.props ?? []) {
       if (!isRef(prop.value)) continue;
       let target;
       try {
-        target = resolveRef(scope, prop.value.ref);
+        target = resolveRef(joinPath(holderScope), prop.value.ref);
       } catch {
         continue;
       }
@@ -68,10 +72,13 @@ export function refEdges(nodes: Node[], scopePath: string[] = []): Edge[] {
         target.prop === undefined && sibling !== undefined && names.has(sibling) &&
         joinPath(segments.slice(0, -1)) === scope
       ) {
-        edges.push({ src: { node: sibling, port: 'value' }, dst: { node: node.name, port: prop.name } });
+        edges.push({ src: { node: sibling, port: 'value' }, dst: { node: dependent, port: prop.name } });
       }
     }
-  }
+    if (holder.type !== SUBNET) return;
+    for (const child of holder.nodes ?? []) collect(child, [...holderScope, holder.name], dependent);
+  };
+  for (const node of nodes) collect(node, scopePath, node.name);
   return edges;
 }
 

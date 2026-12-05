@@ -1,0 +1,62 @@
+import type { Graph, Node } from '@fbp/spec';
+
+import { mathDefinitions } from '../__fixtures__/math-definitions';
+import { evaluate } from '../src/evaluate';
+import { validateGraph } from '../src/validate';
+
+const edge = (src: string, srcPort: string, dst: string, dstPort: string) => ({
+  src: { node: src, port: srcPort },
+  dst: { node: dst, port: dstPort }
+});
+
+/** A subnet whose inner multiply reads `b` from `ref`. */
+const subnet = (name: string, ref: string, inner?: Node): Node => ({
+  name,
+  type: 'core:subnet',
+  nodes: [
+    { name: 'in', type: 'core:graphInput', props: [{ name: 'default', value: 2 }] },
+    inner ?? { name: 'times', type: 'math:multiply', props: [{ name: 'b', value: { ref } }] },
+    { name: 'out', type: 'core:graphOutput' }
+  ],
+  edges: [edge('in', 'value', inner?.name ?? 'times', inner ? 'in' : 'a'), edge(inner?.name ?? 'times', inner ? 'out' : 'product', 'out', 'value')]
+});
+
+const page = (nodes: Node[], edges = [] as Graph['edges']): Graph => ({ name: 'page', context: 'js', nodes, edges });
+const cyclesOf = (graph: Graph) =>
+  validateGraph(graph, { definitions: mathDefinitions }).filter(e => e.code === 'CYCLE_DETECTED').map(e => e.path);
+const run = (graph: Graph, outputNode: string) =>
+  evaluate(graph, { definitions: mathDefinitions, outputNode, outputPort: 'out' });
+
+describe('references that loop through a subnet', () => {
+  it('a node that refers to the subnet enclosing it is a cycle, absolute or relative', async () => {
+    for (const ref of ['/sub', '../sub']) {
+      const graph = page([subnet('sub', ref)]);
+      expect(cyclesOf(graph)).toEqual([['sub', 'sub']]);
+      await expect(run(graph, 'sub')).rejects.toThrow('Graph "page" contains a cycle: sub -> sub');
+    }
+  });
+
+  it('holds from a subnet nested deeper', async () => {
+    const graph = page([subnet('sub', '', subnet('deep', '/sub'))]);
+    expect(cyclesOf(graph)).toEqual([['sub', 'sub']]);
+    await expect(run(graph, 'sub')).rejects.toThrow('Graph "page" contains a cycle: sub -> sub');
+  });
+
+  it('a node that refers to a sibling fed by its own subnet is a cycle', async () => {
+    const graph = page(
+      [subnet('sub', '/double'), { name: 'double', type: 'math:add', props: [{ name: 'b', value: 1 }] }],
+      [edge('sub', 'out', 'double', 'a')]
+    );
+    expect(cyclesOf(graph)).toEqual([['sub', 'double', 'sub']]);
+    await expect(run(graph, 'sub')).rejects.toThrow('Graph "page" contains a cycle: sub -> double -> sub');
+  });
+
+  it('a reference out to an independent node is not a cycle', async () => {
+    const graph = page([
+      { name: 'rate', type: 'const:number', props: [{ name: 'value', value: 5 }] },
+      subnet('sub', '/rate')
+    ]);
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await run(graph, 'sub')).toBe(10);
+  });
+});
