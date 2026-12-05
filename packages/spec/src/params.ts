@@ -199,3 +199,16 @@ export function setParam<G extends Graph>(graph: G, nodePath: string, def: PropD
     return next;
   });
 }
+
+/**
+ * What an input with no wire takes, in stored form: the node's prop of the same name, else the
+ * definition's default for that name, else `undefined` (the input is absent). A wire always wins,
+ * and a prop or default that is `null` or missing counts as not there.
+ * The result resolves like any prop, so `{ ref }` and `{ literal }` apply.
+ */
+export function unwiredInput(node: NodeLike, port: string, defs: readonly PropDef[] = []): unknown {
+  const stored = node.props?.find(prop => prop.name === port)?.value;
+  if (plainValue(stored) != null) return stored;
+  const fallback = defs.find(def => def.name === port)?.default;
+  return fallback == null ? undefined : storedValue(fallback);
+}

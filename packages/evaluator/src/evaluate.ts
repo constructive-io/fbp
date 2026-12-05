@@ -1,6 +1,6 @@
 import {
   assertTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP,
-  boundaryName, hoistDefinitions, isLiteral, isRef, joinPath, parsePath, plainValue, resolveRef, SUBNET, typeKey
+  boundaryName, hoistDefinitions, isLiteral, isRef, joinPath, parsePath, plainValue, resolveRef, SUBNET, typeKey, unwiredInput
 } from '@fbp/spec';
 import type { Edge, Graph, Node } from '@fbp/spec';
 
@@ -258,6 +258,12 @@ function openGraph(
           }
         }
       }
+      // An unwired input takes the subnet's prop of the same name; the graphInput's default comes after.
+      for (const inputPort of inputPorts) {
+        if (inputPort.multi || (subnetPortEdges?.get(inputPort.name) ?? []).length > 0) continue;
+        const stored = unwiredInput(node, inputPort.name);
+        if (stored !== undefined) subnetInputs[inputPort.name] = await resolve(stored, nodeName);
+      }
       
       // Promoted parameters: the value set on the subnet node, else the graphProp's default.
       const subnetProps: Record<string, any> = {};
@@ -376,6 +382,17 @@ function openGraph(
           nodeInputs[portName] = upstreamOutputs[edge.src.port];
         }
       }
+    }
+
+    // Unwired: the node's prop of the same name, else the definition's default for it. Read once
+    // the wires are known to have arrived, so a node on an arm not taken resolves nothing.
+    const ports = [...(definition.inputs ?? []), ...(definition.graph ? derivePorts(definition.graph).inputs : [])];
+    const multi = new Set(ports.filter(port => port.multi).map(port => port.name));
+    for (const port of new Set(ports.map(port => port.name))) {
+      if (multi.has(port)) continue;
+      if ((portEdges?.get(port) ?? []).length > 0) continue;
+      const stored = unwiredInput(node, port, definition.props);
+      if (stored !== undefined) nodeInputs[port] = await resolve(stored, nodeName);
     }
 
     // Get props from node instance (override definition defaults)

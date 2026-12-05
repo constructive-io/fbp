@@ -1,6 +1,6 @@
 import {
   boundaryName, checkTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, hoistDefinitions, isBoundaryType,
-  isNodeType, plainValue, SUBNET, typeKey
+  isNodeType, plainValue, SUBNET, typeKey, unwiredInput
 } from '@fbp/spec';
 import type { Edge, Graph, Node, NodeDefinition } from '@fbp/spec';
 
@@ -164,12 +164,12 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
         );
         for (const port of derivePorts(node).inputs) {
           if (port.optional === true || port.multi === true || defaulted.has(port.name)) continue;
-          if (!nodeConnected.has(port.name)) {
+          if (!nodeConnected.has(port.name) && plainValue(unwiredInput(node, port.name)) == null) {
             errors.push({
               code: 'MISSING_REQUIRED_INPUT',
               node: qualifiedName,
               port: port.name,
-              message: `Required input "${port.name}" of subnet "${qualifiedName}" is not connected`,
+              message: `Required input "${port.name}" of subnet "${qualifiedName}" is not connected or set`,
             });
           }
         }
@@ -202,12 +202,12 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
 
       for (const port of definition.inputs ?? []) {
         if (port.optional === true || port.multi === true) continue;
-        if (!nodeConnected.has(port.name)) {
+        if (!nodeConnected.has(port.name) && plainValue(unwiredInput(node, port.name, definition.props)) == null) {
           errors.push({
             code: 'MISSING_REQUIRED_INPUT',
             node: qualifiedName,
             port: port.name,
-            message: `Required input "${port.name}" of node "${qualifiedName}" (${node.type}) is not connected`,
+            message: `Required input "${port.name}" of node "${qualifiedName}" (${node.type}) is not connected or set`,
           });
         }
       }
