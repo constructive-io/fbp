@@ -79,7 +79,7 @@
         },
         "type": {
           "type": "string",
-          "pattern": "^[^:\\s]+:[^:\\s]+$",
+          "pattern": "^[^:/\\s]+:[^:/\\s]+$",
           "description": "The node's type as 'category:name', naming a NodeDefinition in the node's effective context. The structural types are core:subnet, core:graphInput, core:graphOutput and core:graphProp."
         },
         "context": {
@@ -186,19 +186,19 @@
         "context": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^:\\s]+$",
+          "pattern": "^[^:/\\s]+$",
           "description": "Evaluation context/runtime this definition belongs to (e.g., 'js', 'function', 'sql', 'workflow'). Determines which evaluator can execute this node."
         },
         "name": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^:\\s]+$",
+          "pattern": "^[^:/\\s]+$",
           "description": "Local identifier within the category (e.g., 'add', 'template', 'request'). No colon or whitespace."
         },
         "category": {
           "type": "string",
           "minLength": 1,
-          "pattern": "^[^:\\s]+$",
+          "pattern": "^[^:/\\s]+$",
           "description": "Category within the context (e.g., 'math', 'const'). Node.type references a definition as 'category:name', and the evaluator keys definitions by (context, category, name). 'core' is reserved for the structural types."
         },
         "inputs": {

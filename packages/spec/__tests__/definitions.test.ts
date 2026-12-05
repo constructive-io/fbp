@@ -75,4 +75,22 @@ describe('node types and definition identity', () => {
     expect(checkTypes({ nodes: [], edges: [], definitions: [def('js', 'shop', 'card')] }, { definitions: host })).toEqual([]);
     expect(checkTypes({ nodes: [], edges: [], definitions: [def('js', 'shop', 'card'), def('js', 'shop', 'card')] }).map(i => i.code)).toEqual(['DUPLICATE_DEFINITION']);
   });
+
+  it('a stored description of a host definition does not hide the host graph from the check', () => {
+    const inner: Graph = { nodes: [{ name: 'x', type: 'shop:missing' }], edges: [] };
+    const issues = checkTypes(
+      { nodes: [], edges: [], definitions: [def('js', 'shop', 'card')] },
+      { definitions: [def('js', 'shop', 'card', inner)] }
+    );
+    expect(issues.map(i => [i.code, i.node, i.definition])).toEqual([['UNKNOWN_TYPE', '/x', 'js:shop:card']]);
+  });
+
+  it('a structural type cannot be given a graph, and "/" is kept for node paths', () => {
+    const body: Graph = { nodes: [], edges: [] };
+    const issues = checkTypes({ nodes: [], edges: [], definitions: [def('js', 'core', 'graphInput', body)] });
+    expect(issues.map(i => i.code)).toEqual(['INVALID_DEFINITION']);
+    expect(() => indexDefinitions([def('js', 'core', 'graphInput', body)])).toThrow('reserved');
+    expect(() => indexDefinitions([def('js', 'math', 'add/extra')])).toThrow('"/"');
+    expect(() => indexDefinitions([def('a/b', 'math', 'add')])).toThrow('"/"');
+  });
 });

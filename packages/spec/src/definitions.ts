@@ -23,7 +23,7 @@ export const BOUNDARY_TYPES: readonly string[] = [GRAPH_INPUT, GRAPH_OUTPUT, GRA
 export const CORE_CATEGORY = 'core';
 
 /** The pattern a node `type` must match; also in `graph.schema.json`. */
-export const TYPE_PATTERN = /^[^:\s]+:[^:\s]+$/;
+export const TYPE_PATTERN = /^[^:/\s]+:[^:/\s]+$/;
 
 export type DefinitionId = Pick<NodeDefinition, 'context' | 'category' | 'name'>;
 
@@ -77,12 +77,12 @@ export function typeKey(context: string, type: string): string {
 }
 
 /** What is wrong with a definition's identity on its own, if anything. */
-function identityProblem(definition: DefinitionId): string | undefined {
+function identityProblem(definition: DefinitionId & { graph?: unknown }): string | undefined {
   const key = definitionKey(definition);
-  if (!definition.context || /[:\s]/.test(definition.context) || !isNodeType(definitionType(definition))) {
-    return `Definition "${key}" needs a context, a category and a name, none containing ":" or spaces`;
+  if (!definition.context || /[:/\s]/.test(definition.context) || !isNodeType(definitionType(definition))) {
+    return `Definition "${key}" needs a context, a category and a name, none containing ":", "/" or spaces`;
   }
-  if (definition.category === CORE_CATEGORY && !isStructuralType(definitionType(definition))) {
+  if (definition.category === CORE_CATEGORY && (!isStructuralType(definitionType(definition)) || definition.graph !== undefined)) {
     return `Definition "${key}" uses the "core" category, which is reserved for the structural types`;
   }
   return undefined;
@@ -216,13 +216,14 @@ export function checkTypes(graph: Graph, options: CheckTypesOptions = {}): TypeI
         issues.push({ code: 'INVALID_DEFINITION', definition: key, message: problem });
         continue;
       }
-      const clash = seen.has(key) || (!supplied && known.has(key) && (definition as NodeDefinition).graph !== undefined);
-      if (clash) {
+      const repeatsHost = !supplied && known.has(key);
+      if (seen.has(key) || (repeatsHost && (definition as NodeDefinition).graph !== undefined)) {
         issues.push({ code: 'DUPLICATE_DEFINITION', definition: key, message: `Duplicate definition "${key}"` });
         continue;
       }
       seen.add(key);
-      known.set(key, definition);
+      // A stored description of a host definition leaves the host's one in force.
+      if (!repeatsHost) known.set(key, definition);
     }
   };
   register(host, true);
