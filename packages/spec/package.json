@@ -39,6 +39,7 @@
     "schema-typescript": "^0.14.4"
   },
   "devDependencies": {
+    "ajv": "^8.17.1",
     "makage": "0.1.9"
   }
 }

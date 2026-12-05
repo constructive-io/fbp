@@ -37,14 +37,18 @@ export interface Graph {
 export interface PortDef {
   name: string;
   type?: string;
-  schema?: Record<string, any>;
+  schema?: {
+    [key: string]: unknown;
+  };
   multi?: boolean;
   description?: string;
 }
 export interface PropDef {
   name: string;
   type?: string;
-  schema?: Record<string, any>;
+  schema?: {
+    [key: string]: unknown;
+  };
   default?: any;
   description?: string;
   required?: boolean;

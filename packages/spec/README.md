@@ -809,6 +809,7 @@ import Ajv from 'ajv';
 import schema from '@fbp/spec/graph.schema.json';
 
 const ajv = new Ajv();
+ajv.addKeyword('x-spec-rules'); // Ajv 8 strict mode rejects unknown keywords
 const validate = ajv.compile(schema);
 
 if (!validate(graph)) {
