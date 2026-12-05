@@ -287,6 +287,8 @@ interface Ref {
 
 **Literals:** A value of `{ literal: <json> }` is that JSON, verbatim. It is never read as a reference and never unwrapped twice, so `{ literal: { ref: 'body' } }` is the object `{ ref: 'body' }` and `{ literal: { literal: 1 } }` is `{ literal: 1 }`. Only a value whose single key is `ref` (a string) or `literal` needs it; every other value is stored as it is. `storedValue(json)` wraps exactly those, `plainValue(stored)` unwraps, and validation and the evaluator see the content. A definition's `default` is plain JSON, never wrapped. `paramValues(node, defs)` gives values in stored form, so what a panel reads it can pass back to `setParam` unchanged; `paramValues(node, defs, resolve)` gives what the node receives. The content hash covers the stored form.
 
+**Unwired inputs:** An input with no wire takes the node's prop of the same name, resolved like any prop (so `{ ref }` and `{ literal }` apply). The order is: the wire, then the same-named prop, then the definition's `default` for a prop of that name, then absent. A prop or default that is `null` (or `{ literal: null }`) counts as not there. A value typed on an input is therefore stored as a prop named after the input, and a required input is satisfied by a wire or by such a value. `unwiredInput(node, port, defs)` gives the stored value an unwired input takes. On a subnet the same holds for its derived inputs, ahead of the `core:graphInput` default.
+
 ### NodeMeta
 
 Position and metadata for visual layout.

@@ -1,6 +1,6 @@
 import {
   assertTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP,
-  boundaryName, hoistDefinitions, isLiteral, isRef, joinPath, parsePath, plainValue, resolveRef, SUBNET, typeKey
+  boundaryName, hoistDefinitions, isLiteral, isRef, joinPath, parsePath, plainValue, resolveRef, SUBNET, typeKey, unwiredInput
 } from '@fbp/spec';
 import type { Edge, Graph, Node } from '@fbp/spec';
 
@@ -258,6 +258,12 @@ function openGraph(
           }
         }
       }
+      // An unwired input takes the subnet's prop of the same name; the graphInput's default comes after.
+      for (const inputPort of inputPorts) {
+        if ((subnetPortEdges?.get(inputPort.name) ?? []).length > 0) continue;
+        const stored = unwiredInput(node, inputPort.name);
+        if (stored !== undefined) subnetInputs[inputPort.name] = await resolve(stored, nodeName);
+      }
       
       // Promoted parameters: the value set on the subnet node, else the graphProp's default.
       const subnetProps: Record<string, any> = {};
@@ -354,6 +360,10 @@ function openGraph(
             } else {
               nodeInputs[inputPort.name] = upstreamOutputs[edge.src.port];
             }
+          } else {
+            // Unwired: the node's prop of the same name, else the definition's default for it.
+            const stored = unwiredInput(node, inputPort.name, definition.props);
+            if (stored !== undefined) nodeInputs[inputPort.name] = await resolve(stored, nodeName);
           }
         }
       }

@@ -189,6 +189,8 @@ References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are ab
 
 A value of `{ literal: <json> }` is that JSON verbatim, never read as a reference or unwrapped twice (`isLiteral`, `plainValue`, `storedValue`); use it for a value shaped like `{ ref }` or `{ literal }`. A boundary node declares the port or parameter named by its `portName` / `propName`, else by its own node name (`boundaryName`).
 
+An unwired input takes the node's prop of the same name, resolved like any prop. Precedence: wire, same-named prop, the definition's default for that name, absent (`unwiredInput(node, port, defs)`).
+
 ## Example: Simple Math Graph
 
 ```json
