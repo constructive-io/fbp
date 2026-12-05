@@ -143,10 +143,17 @@ describe('references that loop through a subnet', () => {
     expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
     expect(await run(graph, 'sub')).toBe(6);
 
-    // Reading that prop by reference does resolve it, so that is still a cycle.
-    sub.nodes![2].props = [{ name: 'b', value: { ref: 'in.default' } }];
-    expect(cyclesOf(graph)).toEqual([['sub', 'sub']]);
-    await expect(run(graph, 'sub')).rejects.toThrow('Graph "page" contains a cycle: sub -> sub');
+    // Another node reading that default gets the stored JSON; the `{ ref }` inside it is not followed.
+    sub.nodes = [
+      { name: 'rate', type: 'core:graphProp', props: [{ name: 'default', value: { ref: '/sub' } }] },
+      { name: 'peek', type: 'const:number', props: [{ name: 'value', value: { ref: 'rate.default' } }] },
+      { name: 'out', type: 'core:graphOutput' }
+    ];
+    sub.edges = [edge('peek', 'value', 'out', 'value')];
+    graph.edges = [];
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(cyclesOf(graph)).toEqual([]);
+    expect(await run(graph, 'sub')).toEqual({ ref: '/sub' });
   });
 
   it('checks deeply nested subnets once each', async () => {

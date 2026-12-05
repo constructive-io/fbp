@@ -88,7 +88,9 @@ export function refEdges(
     }
     const key = `${target.path}.${target.prop}`;
     if (seen.includes(key)) return [];
-    return follow(find(segments)?.props?.find(p => p.name === target.prop)?.value, owner, [...seen, key]);
+    const held = find(segments);
+    if (held && isBoundaryDefault(held, target.prop)) return [];
+    return follow(held?.props?.find(p => p.name === target.prop)?.value, owner, [...seen, key]);
   };
   const collect = (holder: Node, holderScope: string[], dependent: string, wires: Edge[], context: string) => {
     for (const prop of holder.props ?? []) {
@@ -123,7 +125,7 @@ export function refEdges(
   return edges;
 }
 
-/** A subnet input's or parameter's `default` is plain JSON: the boundary node hands it on unresolved, so it is no dependency. */
+/** A subnet input's or parameter's `default` is plain JSON however it is read: a `{ ref }` inside it is never followed, so it is no dependency. */
 const isBoundaryDefault = (node: Node, prop: string): boolean =>
   prop === 'default' && (node.type === GRAPH_INPUT || node.type === GRAPH_PROP);
 
@@ -251,6 +253,7 @@ function openGraph(
         throw new Error(`Reference "${value.ref}" on node "${holder}" refers back to itself`);
       }
       const prop = found.getNode(name).props?.find(p => p.name === target.prop);
+      if (isBoundaryDefault(found.getNode(name), target.prop)) return plainValue(prop?.value);
       return found.resolve(prop?.value, name, [...chain, key]);
     }
     const outputs = await found.evaluateNode(name);
