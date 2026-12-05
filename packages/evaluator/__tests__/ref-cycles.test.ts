@@ -156,4 +156,24 @@ describe('references that loop through a subnet', () => {
     await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' }))
       .rejects.toThrow('Graph "page" contains a cycle: outer -> page -> outer');
   });
+
+  it('a subnet whose name looks like another subnet\'s path is not mistaken for it', () => {
+    const held: Node = { name: 'held', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] };
+    const lookalike = subnet('a/b', './in');
+    const inner = subnet('b', './held');
+    const graph = page(
+      [
+        { ...lookalike, nodes: [...lookalike.nodes!, held] },
+        {
+          name: 'a',
+          type: 'core:subnet',
+          nodes: [{ ...inner, nodes: [...inner.nodes!, held] }, { name: 'out', type: 'core:graphOutput' }],
+          edges: [edge('b', 'out', 'out', 'value')]
+        },
+        { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+      ],
+      [edge('a', 'out', 'page', 'a')]
+    );
+    expect(cyclesOf(graph)).toEqual([['a', 'page', 'a']]);
+  });
 });

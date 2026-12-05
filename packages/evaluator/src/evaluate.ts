@@ -109,7 +109,7 @@ export function refEdges(
     const innerWiring = wiring && { ...wiring, edges: holder.edges ?? [], context: innerContext };
     // Only the nodes its outputs pull are read: a reference on any other inner node is never resolved.
     // Keyed by where the subnet sits: the same node object placed twice reads by its own scope and context.
-    const at = joinPath(inner);
+    const at = JSON.stringify(inner);
     let read = reads.get(at);
     if (!read) {
       read = pulled(holder.nodes ?? [], [...(holder.edges ?? []), ...refEdges(holder.nodes ?? [], inner, innerWiring, reads)]);
