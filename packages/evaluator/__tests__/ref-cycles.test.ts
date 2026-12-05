@@ -95,4 +95,32 @@ describe('references that loop through a subnet', () => {
     await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'reader', outputPort: 'sum' }))
       .rejects.toThrow('Graph "page" contains a cycle: reader -> reader');
   });
+
+  it('a reference on a node the subnet never reads is not a dependency of the subnet', async () => {
+    const unused: Node = { name: 'unused', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] };
+    const sub = subnet('sub', '');
+    const graph = page(
+      [
+        { ...sub, nodes: [...sub.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 3 }] } : n)), unused] },
+        { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+      ],
+      [edge('sub', 'out', 'page', 'a')]
+    );
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' })).toBe(7);
+  });
+
+  it('a node the subnet reads only through a reference still counts', async () => {
+    const sub = subnet('sub', './held');
+    const graph = page(
+      [
+        { ...sub, nodes: [...sub.nodes!, { name: 'held', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] }] },
+        { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+      ],
+      [edge('sub', 'out', 'page', 'a')]
+    );
+    expect(cyclesOf(graph)).toEqual([['sub', 'page', 'sub']]);
+    await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' }))
+      .rejects.toThrow('Graph "page" contains a cycle: sub -> page -> sub');
+  });
 });
