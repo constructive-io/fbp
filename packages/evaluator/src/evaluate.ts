@@ -350,7 +350,7 @@ function openGraph(
               : { value: upstreamOutputs[edge.src.port] };
           }));
           const values = arrived.filter((slot): slot is { value: any } => slot !== undefined);
-          if (edges.length > 0 && values.length === 0 && definition.graph) {
+          if (edges.length > 0 && values.length === 0 && definition.graph && !inputPort.optional) {
             absentInputs.add(inputPort.name);
             continue;
           }
@@ -385,6 +385,10 @@ function openGraph(
           const edge = edges[0];
           const upstreamOutputs = await evaluateNode(edge.src.node);
           if (notTaken(upstreamOutputs, edge.src.port)) {
+            if (definition.graph) {
+              absentInputs.add(portName);
+              continue;
+            }
             cache.set(nodeName, skipped);
             return skipped;
           }

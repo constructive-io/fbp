@@ -274,13 +274,16 @@ describe('subnets and promoted parameters', () => {
     expect(runs).toBe(5);
 
     // a stored node fed by both arms still runs on the arm that arrived
-    const joined = (take: string) =>
-      evaluate(
-        defineSubnet(createSubnet<Graph>(branch(take), '/', 'merge', ['join']), '/merge', { context: 'js', category: 't', name: 'merge' }),
-        { definitions: defs, outputNode: 'show', outputPort: 'out' }
-      );
+    const joined = (take: string, declared = true) => {
+      const graph = defineSubnet(createSubnet<Graph>(branch(take), '/', 'merge', ['join']), '/merge', { context: 'js', category: 't', name: 'merge' });
+      // a definition may leave its inputs to the boundary nodes in its graph
+      const definitions = declared ? graph.definitions : graph.definitions.map(d => ({ ...d, inputs: [] as typeof d.inputs }));
+      return evaluate({ ...graph, definitions }, { definitions: defs, outputNode: 'show', outputPort: 'out' });
+    };
     expect(await joined('yes')).toBe('yes arm');
     expect(await joined('no')).toBe('no arm');
+    expect(await joined('yes', false)).toBe('yes arm');
+    expect(await joined('no', false)).toBe('no arm');
   });
 
   it('two props can read the same prop by reference, and an absolute reference loop is reported', async () => {
