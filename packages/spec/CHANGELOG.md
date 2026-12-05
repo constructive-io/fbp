@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.3.1](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.3.0...@fbp/spec@1.3.1) (2026-12-05)
+
+### Bug Fixes
+
+- include FBP schemas in npm packages ([#12](https://github.com/constructive-io/fbp/issues/12)) ([88e2ba3](https://github.com/constructive-io/fbp/commit/88e2ba391c675bebc37215c01c41a0c7e71b5de9))
+- **spec:** make graph.schema.json match the NodeDefinition/PropDef types ([#14](https://github.com/constructive-io/fbp/issues/14)) ([f9d793b](https://github.com/constructive-io/fbp/commit/f9d793bc584d803b8926e86138b77d9ec37cf552))
+
 # [1.3.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.2.0...@fbp/spec@1.3.0) (2026-08-22)
 
 **Note:** Version bump only for package @fbp/spec

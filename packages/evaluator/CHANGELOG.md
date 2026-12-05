@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.6.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@1.5.0...@fbp/evaluator@1.6.0) (2026-12-05)
+
+### Features
+
+- **evaluator:** reject dependency cycles with an ordered path ([dd19a19](https://github.com/constructive-io/fbp/commit/dd19a19cbd3c321ae196336b8b5878f3b3deba7a))
+
 # [1.5.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@1.4.0...@fbp/evaluator@1.5.0) (2026-08-22)
 
 ### Bug Fixes

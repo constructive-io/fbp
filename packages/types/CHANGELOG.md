@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.4.1](https://github.com/constructive-io/fbp/compare/@fbp/types@1.4.0...@fbp/types@1.4.1) (2026-12-05)
+
+### Bug Fixes
+
+- include FBP schemas in npm packages ([#12](https://github.com/constructive-io/fbp/issues/12)) ([88e2ba3](https://github.com/constructive-io/fbp/commit/88e2ba391c675bebc37215c01c41a0c7e71b5de9))
+
 # [1.4.0](https://github.com/constructive-io/fbp/compare/@fbp/types@1.3.0...@fbp/types@1.4.0) (2026-08-22)
 
 **Note:** Version bump only for package @fbp/types
