@@ -180,6 +180,9 @@ graph = unpromoteParam(graph, '/pricing', 'rate');
 subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' }); // digital asset
 ```
 
+**Definitions.** `defineSubnet(graph, subnetPath, { context, category, name })` stores the subnet once in `graph.definitions` and replaces it with an instance `{ name, type: 'category:name', props }`; further instances are plain nodes of that type. The evaluator reads `graph.definitions` and runs the definition's inner graph for each instance. `findDefinition(graph, node)` looks an instance's definition up; `instanceToSubnet(graph, nodePath)` turns one instance back into an inline subnet. References inside a definition must stay inside it.
+
+
 References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are absolute or relative to the holder's scope (`./sibling`, `../outer`), with an optional `.prop` suffix. `renameNode` and `moveNode` rewrite the references pointing at the node they change. The evaluator resolves references and passes a subnet's props to its `graphProp` nodes.
 
 ## Example: Simple Math Graph

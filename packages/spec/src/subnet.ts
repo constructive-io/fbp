@@ -121,6 +121,93 @@ export function subnetToDefinition(
 }
 
 // =============================================================================
+// DEFINITIONS (DIGITAL ASSETS)
+// =============================================================================
+
+export type DefinitionIdentity = Pick<NodeDefinition, 'context' | 'category' | 'name'> & Partial<NodeDefinition>;
+
+/** The `type` an instance of a definition carries: `category:name`. */
+export function definitionType(definition: Pick<NodeDefinition, 'category' | 'name'>): string {
+  return `${definition.category}:${definition.name}`;
+}
+
+/**
+ * The definition stored in `graph.definitions` that a node is an instance of.
+ * Its `graph` is what the instance runs, and what an editor shows when the
+ * user enters the instance.
+ */
+export function findDefinition(graph: Graph, node: Pick<Node, 'type' | 'context'>): NodeDefinition | undefined {
+  const context = node.context ?? graph.context ?? '';
+  return (graph.definitions ?? []).find(d => d.context === context && definitionType(d) === node.type);
+}
+
+// The inner graph of a definition stands alone: references stay inside it and are relative.
+function detach(nodes: Node[], scope: string[], root: string): Node[] {
+  return nodes.map(node => {
+    const next = { ...node };
+    if (node.props) {
+      next.props = node.props.map(prop => {
+        if (!isRef(prop.value)) return prop;
+        const target = resolveRef(joinPath(scope), prop.value.ref);
+        if (!target.path.startsWith(`${root}/`)) {
+          throw new Error(
+            `Node "${joinPath([...scope, node.name])}" refers to "${target.path}", outside the subnet; ` +
+            'promote it to a parameter before making a definition'
+          );
+        }
+        return prop.value.ref.startsWith('/') ? { ...prop, value: relativeRef(joinPath(scope), target) } : prop;
+      });
+    }
+    if (node.nodes) next.nodes = detach(node.nodes, [...scope, node.name], root);
+    return next;
+  });
+}
+
+/**
+ * Convert a subnet into a definition stored once in `graph.definitions`, and
+ * replace the subnet with an instance: a plain node whose `type` names the
+ * definition and whose props are the parameter values it had. More instances
+ * are ordinary nodes of that type; they all run the one stored graph.
+ */
+export function defineSubnet<G extends Graph>(graph: G, subnetPath: string, identity: DefinitionIdentity): G {
+  const subnet = getNode(graph, subnetPath);
+  if (!subnet || subnet.type !== SUBNET) throw new Error(`"${subnetPath}" is not a subnet`);
+  if ((graph.definitions ?? []).some(d => d.context === identity.context && definitionType(d) === definitionType(identity))) {
+    throw new Error(`A definition "${identity.context}:${definitionType(identity)}" already exists`);
+  }
+  const definition = subnetToDefinition(
+    { ...subnet, nodes: detach(subnet.nodes ?? [], parsePath(subnetPath), subnetPath) },
+    identity
+  );
+  const defined = updateNodeAtPath(graph, subnetPath, node => {
+    const instance: Node = { name: node.name, type: definitionType(identity) };
+    if (identity.context !== (graph.context ?? '')) instance.context = identity.context;
+    if (node.props) instance.props = node.props;
+    if (node.meta) instance.meta = node.meta;
+    return instance;
+  });
+  return { ...defined, definitions: [...(graph.definitions ?? []), definition] };
+}
+
+/**
+ * Turn one instance back into a subnet holding its own copy of the
+ * definition's graph, so it can be edited without changing the definition.
+ */
+export function instanceToSubnet<G extends Graph>(graph: G, nodePath: string): G {
+  const node = getNode(graph, nodePath);
+  const definition = node && findDefinition(graph, node);
+  if (!definition?.graph) throw new Error(`"${nodePath}" is not an instance of a definition with a graph`);
+  return updateNodeAtPath(graph, nodePath, instance => {
+    const subnet: Node = { name: instance.name, type: SUBNET };
+    if (instance.props) subnet.props = instance.props;
+    if (instance.meta) subnet.meta = instance.meta;
+    subnet.nodes = definition.graph.nodes;
+    subnet.edges = definition.graph.edges;
+    return subnet;
+  });
+}
+
+// =============================================================================
 // BUILDING SUBNETS
 // =============================================================================
 

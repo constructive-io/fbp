@@ -1,7 +1,9 @@
 import {
   createSubnet,
+  defineSubnet,
   derivePropDefinitions,
   getNode,
+  insertNode,
   promoteParam,
   renameNode,
   setParam,
@@ -86,6 +88,27 @@ describe('subnets and promoted parameters', () => {
     expect(await evaluate(graph, {
       definitions: [...mathDefinitions, checkout as NodeDefinitionWithImpl], outputNode: 'pricing', outputPort: 'sum'
     })).toBe(15);
+  });
+
+  it('a subnet converted to a stored definition runs from the definitions, for every instance', async () => {
+    const defined = defineSubnet(promoted, '/pricing', { context: 'js', category: 'shop', name: 'pricing' });
+    expect(getNode(defined, '/pricing')).toEqual({ name: 'pricing', type: 'shop:pricing' });
+    // only the math definitions are passed in: shop:pricing is found in the graph itself
+    expect(validateGraph(defined, { definitions: mathDefinitions })).toEqual([]);
+    expect(await run(defined)).toBe(240);
+
+    // a second instance of the type, with its own input and parameter value
+    const second: Graph = {
+      ...insertNode(defined, '/', { name: 'sale', type: 'shop:pricing', props: [{ name: 'rate', value: 0.5 }] }),
+      edges: [...defined.edges, { src: { node: 'two', port: 'value' }, dst: { node: 'sale', port: 'a' } }]
+    };
+    expect(await run(second, 'sale', 'sum')).toBe(3);
+    expect(await run(second)).toBe(240);
+
+    // a definition used inside another subnet is found there too
+    const wrapped = createSubnet<Graph>(second, '/', 'outer', ['pricing']);
+    expect(getNode(wrapped, '/outer/pricing').type).toBe('shop:pricing');
+    expect(await run(wrapped)).toBe(240);
   });
 
   it('a prop can refer to a prop of another node, one level up', async () => {

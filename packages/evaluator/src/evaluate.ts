@@ -94,7 +94,11 @@ function openGraph(
   scopePath: string[] = [],
   parentScope?: Scope
 ): (nodeName: string) => Promise<Record<string, any>> {
-  const { definitions, inputs = {}, props = {}, absent } = options;
+  const { inputs = {}, props = {}, absent } = options;
+  // Definitions stored in the graph (converted subnets) join the ones passed in, for this graph and everything inside it.
+  const definitions = graph.definitions?.length
+    ? [...options.definitions, ...(graph.definitions as NodeDefinitionWithImpl[])]
+    : options.definitions;
 
   // Reject cycles up front, as the validator and the SQL gate do: pulling
   // through a loop would otherwise recurse until the stack overflows.
@@ -111,7 +115,7 @@ function openGraph(
 
   const defMap = new Map<string, NodeDefinitionWithImpl>();
   for (const def of definitions) {
-    defMap.set(defKey(def.context, def.category, def.name), def);
+    defMap.set(defKey(def.context, def.category ?? 'core', def.name), def);
   }
 
   // Graph-level context used as default for node lookups

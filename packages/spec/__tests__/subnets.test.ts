@@ -1,11 +1,16 @@
 import {
   createSubnet,
+  defineSubnet,
+  definitionType,
   deriveInterface,
   derivePorts,
   derivePropDefinitions,
+  findDefinition,
   findRefs,
   getNode,
   type Graph,
+  insertNode,
+  instanceToSubnet,
   moveNode,
   paramsLayout,
   paramsSchema,
@@ -257,6 +262,55 @@ describe('promoting a parameter', () => {
       expect(definition.inputs).toEqual([{ name: 'a' }]);
       expect(definition.props.map(p => p.name)).toEqual(['taxRate']);
       expect(definition.graph.nodes).toBe(getNode(nested, '/checkout').nodes);
+    });
+
+    it('is stored once in the graph and used by instances of its type', () => {
+      const set = setParam(nested, '/checkout', derivePropDefinitions(getNode(nested, '/checkout'))[0], 0.5);
+      const defined = defineSubnet(set, '/checkout', { context: 'js', category: 'shop', name: 'checkout' });
+
+      // the subnet is now a plain node: a type (and its context, as this graph has none) and the parameter values it had
+      expect(getNode(defined, '/checkout')).toEqual({
+        name: 'checkout', type: 'shop:checkout', context: 'js', props: [{ name: 'taxRate', value: 0.5 }]
+      });
+      // its graph lives in the definitions, with the interface read from the boundary nodes
+      expect(defined.definitions).toHaveLength(1);
+      const definition = findDefinition(defined, getNode(defined, '/checkout'));
+      expect(definition.props.map(p => p.name)).toEqual(['taxRate']);
+      expect(definition.graph.nodes).toEqual(getNode(set, '/checkout').nodes);
+
+      // another instance is only a node of that type
+      const two = insertNode(defined, '/', { name: 'checkout2', type: definitionType(definition), context: 'js' });
+      expect(findDefinition(two, getNode(two, '/checkout2'))).toBe(definition);
+      expect(() => defineSubnet(two, '/checkout2', definition)).toThrow('is not a subnet');
+
+      // one instance can become its own editable subnet again
+      const inline = instanceToSubnet(two, '/checkout');
+      expect(getNode(inline, '/checkout')).toEqual(getNode(set, '/checkout'));
+      expect(getNode(inline, '/checkout2').type).toBe('shop:checkout');
+    });
+
+    it('a definition stands alone: outside references are refused, absolute ones made relative', () => {
+      const graph: Graph = {
+        name: 'g',
+        context: 'js',
+        nodes: [
+          { name: 'settings', type: 'const:number', props: [{ name: 'value', value: 7 }] },
+          { name: 'inner', type: 'subnet', edges: [], nodes: [
+            { name: 'prop_x', type: 'graphProp', props: [{ name: 'propName', value: 'x' }] },
+            { name: 'n', type: 'const:number', props: [{ name: 'value', value: { ref: '/inner/prop_x' } }] }
+          ] },
+          { name: 'leaky', type: 'subnet', edges: [], nodes: [
+            { name: 'n', type: 'const:number', props: [{ name: 'value', value: { ref: '../settings.value' } }] }
+          ] }
+        ],
+        edges: []
+      };
+      const defined = defineSubnet(graph, '/inner', { context: 'js', category: 'my', name: 'inner' });
+      expect(defined.definitions[0].graph.nodes[1].props).toEqual([{ name: 'value', value: { ref: './prop_x' } }]);
+      expect(() => defineSubnet(defined, '/leaky', { context: 'js', category: 'my', name: 'leaky' }))
+        .toThrow('outside the subnet');
+      expect(() => defineSubnet(defined, '/leaky', { context: 'js', category: 'my', name: 'inner' }))
+        .toThrow('already exists');
     });
   });
 });
