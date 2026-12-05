@@ -1,6 +1,6 @@
 import { memoryBackend } from '@fbp/tree';
 
-import { changedPaths, createStorage, defineProps, type Graph, hashOf, propsOf, setParam } from '../src';
+import { changedPaths, createStorage, defineProps, type Graph, hashOf, insertNode, propsOf, setParam } from '../src';
 
 const graph = (): Graph => ({
   context: 'js',
@@ -32,6 +32,12 @@ describe('graph hashes', () => {
     expect(hashOf({ ...a.nodes[2], props: [], edges: [], nodes: [] })).toBe(hashOf(a.nodes[2]));
   });
 
+  it('keep the order of edges into one port', () => {
+    const edge = (node: string) => ({ src: { node, port: 'value' }, dst: { node: 'sum', port: 'values' } });
+    const a: Graph = { nodes: [], edges: [edge('a'), edge('b')] };
+    expect(hashOf({ ...a, edges: [edge('b'), edge('a')] })).not.toBe(hashOf(a));
+  });
+
   it('cover the definitions table', () => {
     const a = graph();
     const b: Graph = { ...a, definitions: [a.definitions[0], { ...a.definitions[1], category: 'flow' }] };
@@ -53,6 +59,13 @@ describe('graph hashes', () => {
     const loaded = await storage.load<Graph>('main');
     expect(hashOf(loaded)).toBe(hashOf(a));
     expect(loaded.nodes.map(node => node.type)).toEqual(['const:number', 'const:number', 'math:add']);
+  });
+  it('load an empty graph that can be edited', async () => {
+    const storage = createStorage(memoryBackend());
+    await storage.save('main', { nodes: [], edges: [] });
+    const loaded = await storage.load<Graph>('main');
+    expect(insertNode(loaded, '/', { name: 'a', type: 'const:number' }).nodes).toHaveLength(1);
+    expect(loaded.edges).toEqual([]);
   });
 });
 

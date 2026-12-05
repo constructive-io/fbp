@@ -733,7 +733,7 @@ await storage.save('main', graph); // returns hashOf(graph)
 await storage.load('main');
 ```
 
-**Canonical form.** Before a node is serialized by the `@fbp/tree` rule (sorted keys, children as `[name, hash]` sorted by name), its `props` are sorted by `name`, its `edges` by destination node, destination port, source node, source port, and the graph's `definitions` by `(context, category, name)`. Empty `props`, `edges` and `nodes` are the same as absent. Everything else, `meta` included, is hashed as written.
+**Canonical form.** Before a node is serialized by the `@fbp/tree` rule (sorted keys, children as `[name, hash]` sorted by name), its `props` are sorted by `name`, its `edges` by destination node then destination port (edges into the same port keep their order, which is the order of a multi-input), and the graph's `definitions` by `(context, category, name)`. Empty `props`, `edges` and `nodes` are the same as absent. Everything else, `meta` included, is hashed as written.
 
 ### Typed props
 
