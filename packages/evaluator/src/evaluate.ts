@@ -55,7 +55,7 @@ interface Scope {
  * Inner nodes that no output of the subnet pulls are never evaluated, so theirs do not count.
  */
 export function refEdges(
-  nodes: Node[], scopePath: string[] = [], wiring?: Wiring, reads = new Map<Node, Set<string>>()
+  nodes: Node[], scopePath: string[] = [], wiring?: Wiring, reads = new Map<string, Set<string>>()
 ): Edge[] {
   const names = new Set(nodes.map(n => n.name));
   const scope = joinPath(scopePath);
@@ -108,10 +108,12 @@ export function refEdges(
     const innerContext = holder.context || context;
     const innerWiring = wiring && { ...wiring, edges: holder.edges ?? [], context: innerContext };
     // Only the nodes its outputs pull are read: a reference on any other inner node is never resolved.
-    let read = reads.get(holder);
+    // Keyed by where the subnet sits: the same node object placed twice reads by its own scope and context.
+    const at = joinPath(inner);
+    let read = reads.get(at);
     if (!read) {
       read = pulled(holder.nodes ?? [], [...(holder.edges ?? []), ...refEdges(holder.nodes ?? [], inner, innerWiring, reads)]);
-      reads.set(holder, read);
+      reads.set(at, read);
     }
     for (const child of holder.nodes ?? []) {
       if (read.has(child.name)) collect(child, inner, dependent, holder.edges ?? [], innerContext);

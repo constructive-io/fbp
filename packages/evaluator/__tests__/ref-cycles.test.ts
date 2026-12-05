@@ -134,4 +134,26 @@ describe('references that loop through a subnet', () => {
     expect(await run(graph, 'level39')).toBe(2);
     expect(Date.now() - started).toBeLessThan(2000);
   });
+
+  it('one subnet object placed twice is read by where each copy sits', async () => {
+    // `/outer/shared/held` is a sibling only for the copy inside `outer`, so only that copy reads `held`.
+    const base = subnet('shared', '/outer/shared/held');
+    const shared: Node = {
+      ...base,
+      nodes: [...base.nodes!, { name: 'held', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] }]
+    };
+    const holder = (name: string): Node => ({
+      name,
+      type: 'core:subnet',
+      nodes: [shared, { name: 'out', type: 'core:graphOutput' }],
+      edges: [edge('shared', 'out', 'out', 'value')]
+    });
+    const graph = page(
+      [holder('other'), holder('outer'), { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }],
+      [edge('outer', 'out', 'page', 'a')]
+    );
+    expect(cyclesOf(graph)).toEqual([['outer', 'page', 'outer']]);
+    await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' }))
+      .rejects.toThrow('Graph "page" contains a cycle: outer -> page -> outer');
+  });
 });
