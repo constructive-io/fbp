@@ -260,7 +260,7 @@ function openGraph(
       }
       // An unwired input takes the subnet's prop of the same name; the graphInput's default comes after.
       for (const inputPort of inputPorts) {
-        if ((subnetPortEdges?.get(inputPort.name) ?? []).length > 0) continue;
+        if (inputPort.multi || (subnetPortEdges?.get(inputPort.name) ?? []).length > 0) continue;
         const stored = unwiredInput(node, inputPort.name);
         if (stored !== undefined) subnetInputs[inputPort.name] = await resolve(stored, nodeName);
       }
@@ -386,9 +386,10 @@ function openGraph(
 
     // Unwired: the node's prop of the same name, else the definition's default for it. Read once
     // the wires are known to have arrived, so a node on an arm not taken resolves nothing.
-    const unwired = new Set((definition.inputs ?? []).filter(port => !port.multi).map(port => port.name));
-    if (definition.graph) for (const port of derivePorts(definition.graph).inputs) unwired.add(port.name);
-    for (const port of unwired) {
+    const ports = [...(definition.inputs ?? []), ...(definition.graph ? derivePorts(definition.graph).inputs : [])];
+    const multi = new Set(ports.filter(port => port.multi).map(port => port.name));
+    for (const port of new Set(ports.map(port => port.name))) {
+      if (multi.has(port)) continue;
       if ((portEdges?.get(port) ?? []).length > 0) continue;
       const stored = unwiredInput(node, port, definition.props);
       if (stored !== undefined) nodeInputs[port] = await resolve(stored, nodeName);

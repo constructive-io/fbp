@@ -202,4 +202,24 @@ describe('an unwired input takes the prop of the same name', () => {
     };
     expect(await evaluate(graph, { definitions: [...definitions, taxed], outputNode: 'taxed', outputPort: 'gross' })).toBeCloseTo(108);
   });
+
+  it('a multi input stays a list: a same-named prop does not replace it', async () => {
+    const all: NodeDefinitionWithImpl = {
+      context: 'js', category: 't', name: 'all',
+      graph: {
+        name: 'all',
+        nodes: [
+          { name: 'items', type: 'core:graphInput', props: [{ name: 'multi', value: true }] },
+          { name: 'list', type: 'core:graphOutput' }
+        ],
+        edges: [{ src: { node: 'items', port: 'value' }, dst: { node: 'list', port: 'value' } }]
+      }
+    };
+    const graph: Graph = {
+      name: 'g', context: 'js',
+      nodes: [{ name: 'all', type: 't:all', props: [{ name: 'items', value: 7 }] }],
+      edges: []
+    };
+    expect(await evaluate(graph, { definitions: [...definitions, all], outputNode: 'all', outputPort: 'list' })).not.toBe(7);
+  });
 });
