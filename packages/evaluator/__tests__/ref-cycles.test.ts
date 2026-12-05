@@ -123,4 +123,15 @@ describe('references that loop through a subnet', () => {
     await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' }))
       .rejects.toThrow('Graph "page" contains a cycle: sub -> page -> sub');
   });
+
+  it('checks deeply nested subnets once each', async () => {
+    let nested = subnet('level0', '');
+    nested = { ...nested, nodes: nested.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 1 }] } : n)) };
+    for (let depth = 1; depth < 40; depth++) nested = subnet(`level${depth}`, '', nested);
+    const graph = page([nested]);
+    const started = Date.now();
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await run(graph, 'level39')).toBe(2);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
 });

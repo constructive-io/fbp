@@ -54,7 +54,9 @@ interface Scope {
  * the subnet enclosing it, or to a sibling fed by that subnet, is a cycle like any other.
  * Inner nodes that no output of the subnet pulls are never evaluated, so theirs do not count.
  */
-export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wiring): Edge[] {
+export function refEdges(
+  nodes: Node[], scopePath: string[] = [], wiring?: Wiring, reads = new Map<Node, Set<string>>()
+): Edge[] {
   const names = new Set(nodes.map(n => n.name));
   const scope = joinPath(scopePath);
   const edges: Edge[] = [];
@@ -106,7 +108,11 @@ export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wirin
     const innerContext = holder.context || context;
     const innerWiring = wiring && { ...wiring, edges: holder.edges ?? [], context: innerContext };
     // Only the nodes its outputs pull are read: a reference on any other inner node is never resolved.
-    const read = pulled(holder.nodes ?? [], [...(holder.edges ?? []), ...refEdges(holder.nodes ?? [], inner, innerWiring)]);
+    let read = reads.get(holder);
+    if (!read) {
+      read = pulled(holder.nodes ?? [], [...(holder.edges ?? []), ...refEdges(holder.nodes ?? [], inner, innerWiring, reads)]);
+      reads.set(holder, read);
+    }
     for (const child of holder.nodes ?? []) {
       if (read.has(child.name)) collect(child, inner, dependent, holder.edges ?? [], innerContext);
     }
@@ -117,13 +123,19 @@ export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wirin
 
 /** The nodes a subnet evaluates to produce its outputs: its graphOutputs and everything upstream of them. */
 function pulled(nodes: Node[], edges: Edge[]): Set<string> {
+  const upstream = new Map<string, string[]>();
+  for (const edge of edges) {
+    const sources = upstream.get(edge.dst.node);
+    if (sources) sources.push(edge.src.node);
+    else upstream.set(edge.dst.node, [edge.src.node]);
+  }
   const read = new Set<string>();
   const pending = nodes.filter(n => n.type === GRAPH_OUTPUT).map(n => n.name);
   while (pending.length) {
     const name = pending.pop()!;
     if (read.has(name)) continue;
     read.add(name);
-    for (const edge of edges) if (edge.dst.node === name) pending.push(edge.src.node);
+    pending.push(...(upstream.get(name) ?? []));
   }
   return read;
 }
