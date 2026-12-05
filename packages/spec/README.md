@@ -185,6 +185,8 @@ This matches the filesystem mental model where each "folder" (node with children
 
 ## Storage Schema
 
+Proposed, not yet implemented: canonical form, per-node hashes, addressing, renderer nesting and per-product block contracts are in [docs/storage-and-rendering.md](docs/storage-and-rendering.md).
+
 ### Graph
 
 The top-level container for a flow-based program.
