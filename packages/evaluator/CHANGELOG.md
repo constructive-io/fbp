@@ -3,33 +3,42 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# [2.1.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@2.0.0...@fbp/evaluator@2.1.0) (2026-12-05)
+## [2.1.1](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@2.0.0...@fbp/evaluator@2.1.1) (2026-12-05)
 
+### Bug Fixes
+
+- **evaluator:** a .prop reference depends on what that prop refers to ([5d67b70](https://github.com/constructive-io/fbp/commit/5d67b701b3d777545f368f5e24cfd11223026832))
+- **evaluator:** a multi input never takes a same-named prop ([d694a1c](https://github.com/constructive-io/fbp/commit/d694a1cb856df5da8a03d7358f0f628887cc4802))
+- **evaluator:** a reference on an inner node no subnet output pulls is not a dependency ([747f450](https://github.com/constructive-io/fbp/commit/747f45031e991f9bff9370c92c7a9d2d7a2be53e))
+- **evaluator:** a reference that loops through a subnet is a cycle ([237d6a0](https://github.com/constructive-io/fbp/commit/237d6a057eab64d6c26648a884615be4bf4084cb))
+- **evaluator:** a typed reference overridden by a wire is not a dependency ([abc9da2](https://github.com/constructive-io/fbp/commit/abc9da233bdebbf7c29ddffa8fa9bf790345b355))
+- **evaluator:** key what a subnet reads by its path segments ([fa8eff1](https://github.com/constructive-io/fbp/commit/fa8eff1a94e1d0be4039e2c3168a332acbd512f6))
+- **evaluator:** typed input values are read after the wires, and on stored subnets with boundary-only inputs ([19335f5](https://github.com/constructive-io/fbp/commit/19335f54c6be48da50e2646e054361960582c18b))
+- **evaluator:** what a subnet reads is remembered by its place, not its object ([d38f0fd](https://github.com/constructive-io/fbp/commit/d38f0fda2989b10dc7f2e119022b0796f9e7f7b4))
+- **evaluator:** work out what each subnet reads once, in linear time ([6e2c9b0](https://github.com/constructive-io/fbp/commit/6e2c9b04996e48ffc8bff8b57eaa3683b8ac502f))
+- **spec:** literal defaults stay plain in definitions and panel values round-trip through setParam ([f375c72](https://github.com/constructive-io/fbp/commit/f375c7203e75e68111b1c6813529c13332c796c7))
 
 ### Features
 
-* **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
+- **spec:** an unwired input takes the prop of the same name ([a176e62](https://github.com/constructive-io/fbp/commit/a176e62165ebe702f8b0f20495aa2f6f0089120a))
+- **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
 
+# [2.1.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@2.0.0...@fbp/evaluator@2.1.0) (2026-12-05)
 
+### Features
 
-
+- **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
 
 # [2.0.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@1.9.0...@fbp/evaluator@2.0.0) (2026-12-05)
 
-
-* feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
-
+- feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
 
 ### BREAKING CHANGES
 
-* bare node types (subnet, graphInput, graphOutput, graphProp,
-add, ...) and slash types are no longer accepted; @fbp/types no longer exports
-Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
-stored inputs/outputs/props.
-
-
-
-
+- bare node types (subnet, graphInput, graphOutput, graphProp,
+  add, ...) and slash types are no longer accepted; @fbp/types no longer exports
+  Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
+  stored inputs/outputs/props.
 
 # [1.9.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@1.8.1...@fbp/evaluator@1.9.0) (2026-12-05)
 

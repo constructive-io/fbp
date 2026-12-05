@@ -1,6 +1,6 @@
 {
   "name": "@fbp/evaluator",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "FBP graph evaluator — node definitions, graph evaluation and validation",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",

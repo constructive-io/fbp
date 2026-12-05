@@ -3,38 +3,38 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# [2.1.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@2.0.0...@fbp/spec@2.1.0) (2026-12-05)
-
-
-### Features
-
-* **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
-
-
-
-
-
-# [2.0.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.7.0...@fbp/spec@2.0.0) (2026-12-05)
-
+## [2.1.1](https://github.com/constructive-io/fbp/compare/@fbp/spec@2.0.0...@fbp/spec@2.1.1) (2026-12-05)
 
 ### Bug Fixes
 
-* **spec:** check host graphs behind stored descriptions; core types take no graph; no "/" in identities ([16312e0](https://github.com/constructive-io/fbp/commit/16312e0e16afb1e00640824914d21933e6867c59))
+- **spec:** literal defaults stay plain in definitions and panel values round-trip through setParam ([f375c72](https://github.com/constructive-io/fbp/commit/f375c7203e75e68111b1c6813529c13332c796c7))
+- **spec:** paramValues keeps a stored null ([7623ec9](https://github.com/constructive-io/fbp/commit/7623ec93c435a5ff003478a4827dfccd61f28856))
 
+### Features
 
-* feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
+- **spec:** an unwired input takes the prop of the same name ([a176e62](https://github.com/constructive-io/fbp/commit/a176e62165ebe702f8b0f20495aa2f6f0089120a))
+- **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
 
+# [2.1.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@2.0.0...@fbp/spec@2.1.0) (2026-12-05)
+
+### Features
+
+- **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
+
+# [2.0.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.7.0...@fbp/spec@2.0.0) (2026-12-05)
+
+### Bug Fixes
+
+- **spec:** check host graphs behind stored descriptions; core types take no graph; no "/" in identities ([16312e0](https://github.com/constructive-io/fbp/commit/16312e0e16afb1e00640824914d21933e6867c59))
+
+- feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
 
 ### BREAKING CHANGES
 
-* bare node types (subnet, graphInput, graphOutput, graphProp,
-add, ...) and slash types are no longer accepted; @fbp/types no longer exports
-Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
-stored inputs/outputs/props.
-
-
-
-
+- bare node types (subnet, graphInput, graphOutput, graphProp,
+  add, ...) and slash types are no longer accepted; @fbp/types no longer exports
+  Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
+  stored inputs/outputs/props.
 
 # [1.7.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.6.0...@fbp/spec@1.7.0) (2026-12-05)
 

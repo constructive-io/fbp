@@ -3,33 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-# [2.1.0](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@2.0.0...@fbp/graph-editor@2.1.0) (2026-12-05)
-
+## [2.1.1](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@2.0.0...@fbp/graph-editor@2.1.1) (2026-12-05)
 
 ### Features
 
-* **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
+- **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
 
+# [2.1.0](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@2.0.0...@fbp/graph-editor@2.1.0) (2026-12-05)
 
+### Features
 
-
+- **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
 
 # [2.0.0](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@1.6.0...@fbp/graph-editor@2.0.0) (2026-12-05)
 
-
-* feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
-
+- feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
 
 ### BREAKING CHANGES
 
-* bare node types (subnet, graphInput, graphOutput, graphProp,
-add, ...) and slash types are no longer accepted; @fbp/types no longer exports
-Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
-stored inputs/outputs/props.
-
-
-
-
+- bare node types (subnet, graphInput, graphOutput, graphProp,
+  add, ...) and slash types are no longer accepted; @fbp/types no longer exports
+  Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
+  stored inputs/outputs/props.
 
 # [1.6.0](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@1.5.2...@fbp/graph-editor@1.6.0) (2026-12-05)
 

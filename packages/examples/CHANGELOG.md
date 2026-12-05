@@ -3,35 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.6.2](https://github.com/constructive-io/fbp/compare/@fbp/examples@0.6.0...@fbp/examples@0.6.2) (2026-12-05)
+
+**Note:** Version bump only for package @fbp/examples
+
 ## [0.6.1](https://github.com/constructive-io/fbp/compare/@fbp/examples@0.6.0...@fbp/examples@0.6.1) (2026-12-05)
 
 **Note:** Version bump only for package @fbp/examples
 
-
-
-
-
 # [0.6.0](https://github.com/constructive-io/fbp/compare/@fbp/examples@0.5.0...@fbp/examples@0.6.0) (2026-12-05)
-
 
 ### Bug Fixes
 
-* **examples:** boundary nodes carry their port type ([c2e727d](https://github.com/constructive-io/fbp/commit/c2e727d134b6a71a1eb78ebf69c4dc206f7a51e4))
+- **examples:** boundary nodes carry their port type ([c2e727d](https://github.com/constructive-io/fbp/commit/c2e727d134b6a71a1eb78ebf69c4dc206f7a51e4))
 
-
-* feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
-
+- feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
 
 ### BREAKING CHANGES
 
-* bare node types (subnet, graphInput, graphOutput, graphProp,
-add, ...) and slash types are no longer accepted; @fbp/types no longer exports
-Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
-stored inputs/outputs/props.
-
-
-
-
+- bare node types (subnet, graphInput, graphOutput, graphProp,
+  add, ...) and slash types are no longer accepted; @fbp/types no longer exports
+  Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
+  stored inputs/outputs/props.
 
 # [0.5.0](https://github.com/constructive-io/fbp/compare/@fbp/examples@0.4.4...@fbp/examples@0.5.0) (2026-12-05)
 
