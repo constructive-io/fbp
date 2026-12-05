@@ -125,7 +125,7 @@ export function paramsLayout(defs: readonly PropDef[]): ParamsLayout {
  * returned as the reference itself when no resolver is given.
  */
 export function paramValues(
-  node: NodeLike,
+  node: Pick<NodeLike, 'props'>,
   defs: readonly PropDef[],
   resolve?: (ref: Ref) => any
 ): Record<string, any> {
