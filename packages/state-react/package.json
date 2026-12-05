@@ -1,6 +1,6 @@
 {
   "name": "@fbp/state-react",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "React hooks for @fbp/state: read a node by path and re-render only when it changes",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",
@@ -24,13 +24,13 @@
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.4",
-    "jest": "^29.7.0",
-    "ts-jest": "^29.2.0",
-    "typescript": "^5.1.6",
     "@types/react": "18.0.25",
     "@types/react-test-renderer": "^18.0.7",
+    "jest": "^29.7.0",
     "react": "18.2.0",
-    "react-test-renderer": "18.2.0"
+    "react-test-renderer": "18.2.0",
+    "ts-jest": "^29.2.0",
+    "typescript": "^5.1.6"
   },
   "keywords": [
     "react",

@@ -1,6 +1,6 @@
 {
   "name": "@fbp/tree",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Content-addressed tree of plain JSON nodes: canonical form, hashes, paths, diff and mountable storage backends",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",
