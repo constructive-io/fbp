@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.1.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@2.0.0...@fbp/spec@2.1.0) (2026-12-05)
+
+
+### Features
+
+* **spec:** literal values and one naming rule for boundary nodes ([27182b8](https://github.com/constructive-io/fbp/commit/27182b8f9968d419592e1f08d6dad29515c03e1c))
+
+
+
+
+
 # [2.0.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.7.0...@fbp/spec@2.0.0) (2026-12-05)
 
 
