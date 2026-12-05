@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.5.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.4.0...@fbp/spec@1.5.0) (2026-12-05)
+
+### Features
+
+- **spec:** store a converted subnet as a definition and evaluate its instances ([#16](https://github.com/constructive-io/fbp/issues/16)) ([d3ef9ed](https://github.com/constructive-io/fbp/commit/d3ef9ed1bc6a5177e6271933a15f39826ff7417f))
+
 # [1.4.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.3.1...@fbp/spec@1.4.0) (2026-12-05)
 
 ### Features
