@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.7.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.6.0...@fbp/spec@1.7.0) (2026-12-05)
+
+**Note:** Version bump only for package @fbp/spec
+
+# [1.6.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.5.0...@fbp/spec@1.6.0) (2026-12-05)
+
+### Bug Fixes
+
+- **spec:** keep edge order within a port; loaded graphs always have nodes and edges ([08939f2](https://github.com/constructive-io/fbp/commit/08939f2fcd9c944423282c09a1fe5f99c0446b79))
+
+### Features
+
+- **state:** framework-free store over the tree with undo and storage; React hooks ([db78efa](https://github.com/constructive-io/fbp/commit/db78efae8882157daf5f2481aa2de4e354aa38a1))
+- **tree:** content-addressed tree with mountable storage; typed props and graph hashes in spec ([beb8502](https://github.com/constructive-io/fbp/commit/beb8502ede961e73deb763dcbb8dd08fb8223b5e))
+
 # [1.5.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@1.4.0...@fbp/spec@1.5.0) (2026-12-05)
 
 ### Features

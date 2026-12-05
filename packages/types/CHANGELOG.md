@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.6.0](https://github.com/constructive-io/fbp/compare/@fbp/types@1.5.0...@fbp/types@1.6.0) (2026-12-05)
+
+**Note:** Version bump only for package @fbp/types
+
 # [1.5.0](https://github.com/constructive-io/fbp/compare/@fbp/types@1.4.1...@fbp/types@1.5.0) (2026-12-05)
 
 ### Features
