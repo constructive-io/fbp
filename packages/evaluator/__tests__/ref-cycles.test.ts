@@ -124,6 +124,38 @@ describe('references that loop through a subnet', () => {
       .rejects.toThrow('Graph "page" contains a cycle: sub -> page -> sub');
   });
 
+  it('a default on a subnet input or parameter is plain JSON, never a dependency', async () => {
+    const sub: Node = {
+      name: 'sub',
+      type: 'core:subnet',
+      nodes: [
+        { name: 'in', type: 'core:graphInput', props: [{ name: 'default', value: { ref: '/sub' } }] },
+        { name: 'rate', type: 'core:graphProp', props: [{ name: 'default', value: { ref: '/sub' } }] },
+        { name: 'times', type: 'math:multiply', props: [{ name: 'b', value: 3 }] },
+        { name: 'out', type: 'core:graphOutput' }
+      ],
+      edges: [edge('in', 'value', 'times', 'a'), edge('times', 'product', 'out', 'value')]
+    };
+    const graph = page(
+      [{ name: 'two', type: 'const:number', props: [{ name: 'value', value: 2 }] }, sub],
+      [edge('two', 'value', 'sub', 'in')]
+    );
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await run(graph, 'sub')).toBe(6);
+
+    // Another node reading that default gets the stored JSON; the `{ ref }` inside it is not followed.
+    sub.nodes = [
+      { name: 'rate', type: 'core:graphProp', props: [{ name: 'default', value: { ref: '/sub' } }] },
+      { name: 'peek', type: 'const:number', props: [{ name: 'value', value: { ref: 'rate.default' } }] },
+      { name: 'out', type: 'core:graphOutput' }
+    ];
+    sub.edges = [edge('peek', 'value', 'out', 'value')];
+    graph.edges = [];
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(cyclesOf(graph)).toEqual([]);
+    expect(await run(graph, 'sub')).toEqual({ ref: '/sub' });
+  });
+
   it('checks deeply nested subnets once each', async () => {
     let nested = subnet('level0', '');
     nested = { ...nested, nodes: nested.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 1 }] } : n)) };

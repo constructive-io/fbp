@@ -88,11 +88,13 @@ export function refEdges(
     }
     const key = `${target.path}.${target.prop}`;
     if (seen.includes(key)) return [];
-    return follow(find(segments)?.props?.find(p => p.name === target.prop)?.value, owner, [...seen, key]);
+    const held = find(segments);
+    if (held && isBoundaryDefault(held, target.prop)) return [];
+    return follow(held?.props?.find(p => p.name === target.prop)?.value, owner, [...seen, key]);
   };
   const collect = (holder: Node, holderScope: string[], dependent: string, wires: Edge[], context: string) => {
     for (const prop of holder.props ?? []) {
-      if (!isRef(prop.value)) continue;
+      if (!isRef(prop.value) || isBoundaryDefault(holder, prop.name)) continue;
       // A typed value on an input that is wired is never read, unless the type also declares a prop of that name.
       if (
         wiring && holder.type !== SUBNET &&
@@ -122,6 +124,10 @@ export function refEdges(
   for (const node of nodes) collect(node, scopePath, node.name, wiring?.edges ?? [], wiring?.context ?? '');
   return edges;
 }
+
+/** A subnet input's or parameter's `default` is plain JSON however it is read: a `{ ref }` inside it is never followed, so it is no dependency. */
+const isBoundaryDefault = (node: Node, prop: string): boolean =>
+  prop === 'default' && (node.type === GRAPH_INPUT || node.type === GRAPH_PROP);
 
 /** The nodes a subnet evaluates to produce its outputs: its graphOutputs and everything upstream of them. */
 function pulled(nodes: Node[], edges: Edge[]): Set<string> {
@@ -247,6 +253,7 @@ function openGraph(
         throw new Error(`Reference "${value.ref}" on node "${holder}" refers back to itself`);
       }
       const prop = found.getNode(name).props?.find(p => p.name === target.prop);
+      if (isBoundaryDefault(found.getNode(name), target.prop)) return plainValue(prop?.value);
       return found.resolve(prop?.value, name, [...chain, key]);
     }
     const outputs = await found.evaluateNode(name);
