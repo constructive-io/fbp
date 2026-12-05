@@ -2,6 +2,7 @@ import { defineSubnet } from '@fbp/spec';
 import type { Graph, Node } from '@fbp/spec';
 
 import { mathDefinitions } from '../__fixtures__/math-definitions';
+import { flowBranchDef } from '../src/definitions/core';
 import { evaluate } from '../src/evaluate';
 import type { NodeDefinitionWithImpl } from '../src/types';
 import { validateGraph } from '../src/validate';
@@ -148,5 +149,57 @@ describe('an unwired input takes the prop of the same name', () => {
     };
     expect(validateGraph(graph, { definitions })).toEqual([]);
     expect(await run(graph, 'price', 'total')).toBeCloseTo(502.2);
+  });
+
+  it('a node on an arm not taken does not read its typed values', async () => {
+    const boom: NodeDefinitionWithImpl = {
+      context: 'js', category: 't', name: 'boom', outputs: [{ name: 'value', type: 'any' }],
+      impl: () => { throw new Error('read'); }
+    };
+    const graph: Graph = {
+      name: 'g',
+      context: 'js',
+      nodes: [
+        { name: 'ten', type: 'const:number', props: [{ name: 'value', value: 10 }] },
+        { name: 'boom', type: 't:boom' },
+        {
+          name: 'if',
+          type: 'flow:branch',
+          props: [{ name: 'operator', value: 'gt' }, { name: 'expected', value: 99 }]
+        },
+        { name: 'dark', type: 'math:multiply', props: [{ name: 'a', value: { ref: './boom' } }] }
+      ],
+      edges: [
+        { src: { node: 'ten', port: 'value' }, dst: { node: 'if', port: 'value' } },
+        { src: { node: 'if', port: 'true' }, dst: { node: 'dark', port: 'b' } }
+      ]
+    };
+    await expect(
+      evaluate(graph, { definitions: [...definitions, flowBranchDef, boom], outputNode: 'dark', outputPort: 'product' })
+    ).resolves.toBeUndefined();
+  });
+
+  it('a stored subnet whose inputs are declared only by its boundary nodes takes typed values', async () => {
+    const taxed: NodeDefinitionWithImpl = {
+      context: 'js', category: 't', name: 'taxed',
+      graph: {
+        name: 'taxed',
+        nodes: [
+          { name: 'net', type: 'core:graphInput' },
+          { name: 'times', type: 'math:multiply', props: [{ name: 'b', value: 1.08 }] },
+          { name: 'gross', type: 'core:graphOutput' }
+        ],
+        edges: [
+          { src: { node: 'net', port: 'value' }, dst: { node: 'times', port: 'a' } },
+          { src: { node: 'times', port: 'product' }, dst: { node: 'gross', port: 'value' } }
+        ]
+      }
+    };
+    const graph: Graph = {
+      name: 'g', context: 'js',
+      nodes: [{ name: 'taxed', type: 't:taxed', props: [{ name: 'net', value: 100 }] }],
+      edges: []
+    };
+    expect(await evaluate(graph, { definitions: [...definitions, taxed], outputNode: 'taxed', outputPort: 'gross' })).toBeCloseTo(108);
   });
 });

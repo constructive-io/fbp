@@ -360,10 +360,6 @@ function openGraph(
             } else {
               nodeInputs[inputPort.name] = upstreamOutputs[edge.src.port];
             }
-          } else {
-            // Unwired: the node's prop of the same name, else the definition's default for it.
-            const stored = unwiredInput(node, inputPort.name, definition.props);
-            if (stored !== undefined) nodeInputs[inputPort.name] = await resolve(stored, nodeName);
           }
         }
       }
@@ -386,6 +382,16 @@ function openGraph(
           nodeInputs[portName] = upstreamOutputs[edge.src.port];
         }
       }
+    }
+
+    // Unwired: the node's prop of the same name, else the definition's default for it. Read once
+    // the wires are known to have arrived, so a node on an arm not taken resolves nothing.
+    const unwired = new Set((definition.inputs ?? []).filter(port => !port.multi).map(port => port.name));
+    if (definition.graph) for (const port of derivePorts(definition.graph).inputs) unwired.add(port.name);
+    for (const port of unwired) {
+      if ((portEdges?.get(port) ?? []).length > 0) continue;
+      const stored = unwiredInput(node, port, definition.props);
+      if (stored !== undefined) nodeInputs[port] = await resolve(stored, nodeName);
     }
 
     // Get props from node instance (override definition defaults)
