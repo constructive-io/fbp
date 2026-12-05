@@ -233,4 +233,25 @@ describe('subnets and promoted parameters', () => {
       expect.objectContaining({ code: 'CYCLE_DETECTED' })
     ]);
   });
+    // inside a subnet, '/a' is the root node, not the sibling of the same name
+    const sameName: Graph = {
+      name: 'same-name',
+      context: 'js',
+      nodes: [
+        { name: 'a', type: 'const:number', props: [{ name: 'value', value: 3 }] },
+        {
+          name: 'inner',
+          type: 'subnet',
+          nodes: [
+            { name: 'a', type: 'const:number', props: [{ name: 'value', value: { ref: '/a' } }] },
+            { name: 'output_value', type: 'graphOutput', props: [{ name: 'portName', value: 'value' }] }
+          ],
+          edges: [{ src: { node: 'a', port: 'value' }, dst: { node: 'output_value', port: 'value' } }]
+        }
+      ],
+      edges: []
+    };
+    expect(validateGraph(sameName, { definitions: mathDefinitions })).toEqual([]);
+    expect(await run(sameName, 'inner', 'value')).toBe(3);
+  });
 });

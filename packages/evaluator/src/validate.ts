@@ -188,7 +188,8 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
         }
         visit(
           { name: `${node.name}_subnet`, context: graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
-          qualifiedName
+          qualifiedName,
+          [...scope, node.name]
         );
         continue;
       }

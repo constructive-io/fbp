@@ -193,7 +193,8 @@ function openGraph(
       // Get the port name from the portName property
       const portNameProp = node.props?.find(p => p.name === 'portName');
       const inputName = (portNameProp?.value as string) || nodeName;
-      if (absent?.has(inputName)) {
+      const hasDefault = node.props?.find(p => p.name === 'default')?.value !== undefined;
+      if (absent?.has(inputName) && !hasDefault) {
         cache.set(nodeName, {});
         return {};
       }
