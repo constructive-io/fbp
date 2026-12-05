@@ -94,6 +94,15 @@ describe('store', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('reads an untracked path the same with a trailing slash', () => {
+    const store = createStore(tree(), { untracked: ['/graph/tax/'] });
+    store.set('/graph/price', { value: 4 });
+    store.set('/graph/tax', undefined);
+    store.undo();
+    expect(store.get('/graph/price')).toMatchObject({ value: 3 });
+    expect(store.get('/graph/tax')).toBeUndefined();
+  });
+
   it('brings back untracked nodes under a parent that undo removed', () => {
     const store = createStore(tree(), { untracked: ['/panel/view'] });
     store.set('/panel', { nodes: [] });

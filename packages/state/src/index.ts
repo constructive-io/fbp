@@ -1,4 +1,4 @@
-import { createHasher, type Hasher, nodeAt, setAt, type Storage, type TreeNode } from '@fbp/tree';
+import { createHasher, type Hasher, nodeAt, segments, setAt, type Storage, type TreeNode } from '@fbp/tree';
 
 export type { TreeNode } from '@fbp/tree';
 
@@ -39,7 +39,8 @@ export interface Store<T extends TreeNode> {
 }
 
 export function createStore<T extends TreeNode>(initial: T, options: StoreOptions = {}): Store<T> {
-  const { hasher = createHasher(), storage, untracked = [], limit = 100 } = options;
+  const { hasher = createHasher(), storage, limit = 100 } = options;
+  const untracked = (options.untracked ?? []).map(path => `/${segments(path).join('/')}`);
   const subscriptions = new Set<{ path: string; listener: () => void }>();
   let root = initial;
   let undone: T[] = [];
