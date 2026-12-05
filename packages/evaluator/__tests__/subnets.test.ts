@@ -148,6 +148,23 @@ describe('subnets and promoted parameters', () => {
     expect(await run(wrapped)).toBe(240);
   });
 
+  it('a subnet that names its own context runs and validates its nodes in that context', async () => {
+    const page: Graph = {
+      name: 'page',
+      context: 'web',
+      nodes: [{ name: 'data', type: 'subnet', context: 'js', nodes: [
+        { name: 'sum', type: 'math:add' },
+        { name: 'out', type: 'graphOutput', props: [{ name: 'portName', value: 'sum' }] }
+      ], edges: [{ src: { node: 'sum', port: 'sum' }, dst: { node: 'out', port: 'value' } }] }],
+      edges: []
+    };
+    // js:math:add needs its inputs; web has no such node, so only the subnet's context reports them
+    expect(validateGraph(page, { definitions: mathDefinitions }).map(e => e.code)).toEqual([
+      'MISSING_REQUIRED_INPUT', 'MISSING_REQUIRED_INPUT'
+    ]);
+    await expect(run(page, 'data', 'sum')).resolves.not.toThrow();
+  });
+
   it('a prop can refer to a prop of another node, one level up', async () => {
     const graph: Graph = {
       name: 'shop',

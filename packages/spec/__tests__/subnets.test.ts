@@ -312,6 +312,16 @@ describe('promoting a parameter', () => {
       expect(getNode(inline, '/card')).toEqual(getNode(graph, '/card'));
       expect(inline.definitions).toEqual([...stored.definitions, helper]);
       expect(subnetToDefinition(getNode(inline, '/card'), identity)).toEqual(card);
+
+      // inside a subnet of another context, the subnet names its own even when it matches the root's
+      const page: Graph = {
+        name: 'p',
+        context: 'web',
+        definitions: [card],
+        nodes: [{ name: 'data', type: 'subnet', context: 'js', edges: [], nodes: [{ name: 'card', type: 'shop:card', context: 'web' }] }],
+        edges: []
+      };
+      expect(getNode(instanceToSubnet(page, '/data/card'), '/data/card').context).toBe('web');
     });
 
     it('a definition stands alone: outside references are refused, absolute ones made relative', () => {

@@ -202,9 +202,15 @@ export function instanceToSubnet<G extends Graph>(graph: G, nodePath: string): G
   if (!definition?.graph) throw new Error(`"${nodePath}" is not an instance of a definition with a graph`);
   const inner = definition.graph;
   const context = inner.context ?? definition.context;
+  // The context the subnet would inherit where it sits: the nearest one named above it.
+  let enclosing = graph.context ?? '';
+  const above = parsePath(nodePath).slice(0, -1);
+  above.forEach((_, i) => {
+    enclosing = getNode(graph, joinPath(above.slice(0, i + 1)))?.context ?? enclosing;
+  });
   const inlined = updateNodeAtPath(graph, nodePath, instance => {
     const subnet: Node = { name: instance.name, type: SUBNET };
-    if (context !== (graph.context ?? '')) subnet.context = context;
+    if (context !== enclosing) subnet.context = context;
     if (instance.props) subnet.props = instance.props;
     if (instance.meta) subnet.meta = instance.meta;
     subnet.nodes = inner.nodes;
