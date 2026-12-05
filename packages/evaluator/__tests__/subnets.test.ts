@@ -232,7 +232,7 @@ describe('subnets and promoted parameters', () => {
     expect(validateGraph(loop, { definitions: mathDefinitions })).toEqual([
       expect.objectContaining({ code: 'CYCLE_DETECTED' })
     ]);
-  });
+
     // inside a subnet, '/a' is the root node, not the sibling of the same name
     const sameName: Graph = {
       name: 'same-name',
