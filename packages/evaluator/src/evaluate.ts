@@ -193,8 +193,8 @@ function openGraph(
       // Get the port name from the portName property
       const portNameProp = node.props?.find(p => p.name === 'portName');
       const inputName = (portNameProp?.value as string) || nodeName;
-      const hasDefault = node.props?.find(p => p.name === 'default')?.value !== undefined;
-      if (absent?.has(inputName) && !hasDefault) {
+      // A wired input whose arm was not taken stays dark, default or not, as it would in the flat graph.
+      if (absent?.has(inputName)) {
         cache.set(nodeName, {});
         return {};
       }
