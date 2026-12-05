@@ -31,3 +31,8 @@ jobs:
 
       - name: Build packages
         run: pnpm run build
+
+      - name: Check npm publish metadata and OIDC helper
+        run: |
+          pnpm run check:publish
+          node --test scripts/publish-oidc.test.js

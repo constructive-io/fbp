@@ -40,6 +40,27 @@ task identifier (`math:add`, `json:parse`), plus the adapters themselves.
   Adapters: literals, invocation context, control flow, JSON, arithmetic,
   strings, chunk/join, and deployment planning
 
+## npm releases
+
+Use Node 22 and pnpm 10 on a clean, up-to-date `main`. Before publishing
+locally, run `pnpm install --frozen-lockfile` and `pnpm build`, then use
+`pnpm exec lerna publish --no-push`. Push the release commit and tags only
+after npm publishing succeeds so the tag workflow does not race the local
+publish. A new package name must be published locally once before it can use
+OIDC.
+
+In the npm settings for each package, configure a GitHub Actions Trusted
+Publisher for `constructive-io/fbp` and the workflow file `publish.yml`.
+Leave the environment name blank. No npm token is needed in GitHub.
+
+For future releases, an independent Lerna tag such as `@fbp/spec@1.3.0`
+publishes that package from a commit on `main`. For multi-package releases,
+push the release commit to `main` and dispatch
+[**Publish npm packages**](https://github.com/constructive-io/fbp/actions/workflows/publish.yml)
+there before pushing the tags. This publishes in dependency order and does not
+rely on GitHub generating tag events when more than three tags are pushed.
+Use the workflow's `dry_run` input to check a release without publishing.
+
 ## Credits
 
 **🛠 Built by the [Constructive](https://constructive.io) team — creators of modular Postgres tooling for secure, composable backends. If you like our work, contribute on [GitHub](https://github.com/constructive-io).**

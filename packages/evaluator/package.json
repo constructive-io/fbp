@@ -31,7 +31,8 @@
   "homepage": "https://github.com/constructive-io/fbp",
   "repository": {
     "type": "git",
-    "url": "https://github.com/constructive-io/fbp"
+    "url": "https://github.com/constructive-io/fbp",
+    "directory": "packages/evaluator"
   },
   "bugs": {
     "url": "https://github.com/constructive-io/fbp/issues"

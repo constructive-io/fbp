@@ -14,7 +14,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/constructive-io/fbp"
+    "url": "https://github.com/constructive-io/fbp",
+    "directory": "packages/spec"
   },
   "bugs": {
     "url": "https://github.com/constructive-io/fbp/issues"
