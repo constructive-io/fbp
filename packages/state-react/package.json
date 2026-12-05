@@ -1,6 +1,6 @@
 {
   "name": "@fbp/state-react",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "React hooks for @fbp/state: read a node by path and re-render only when it changes",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",

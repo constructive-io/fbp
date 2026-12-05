@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.0.0](https://github.com/constructive-io/fbp/compare/@fbp/types@1.6.0...@fbp/types@2.0.0) (2026-12-05)
+
+
+* feat(spec)!: one rule for node types and definition identity ([e4e2f96](https://github.com/constructive-io/fbp/commit/e4e2f96a6eebf85d254028c1ebc856cbe5189673))
+
+
+### BREAKING CHANGES
+
+* bare node types (subnet, graphInput, graphOutput, graphProp,
+add, ...) and slash types are no longer accepted; @fbp/types no longer exports
+Port, Prop, PropDefinition, Metadata or Group, and Graph/Node no longer carry
+stored inputs/outputs/props.
+
+
+
+
+
 # [1.6.0](https://github.com/constructive-io/fbp/compare/@fbp/types@1.5.0...@fbp/types@1.6.0) (2026-12-05)
 
 **Note:** Version bump only for package @fbp/types
