@@ -192,19 +192,30 @@ export function defineSubnet<G extends Graph>(graph: G, subnetPath: string, iden
 /**
  * Turn one instance back into a subnet holding its own copy of the
  * definition's graph, so it can be edited without changing the definition.
+ * The subnet keeps the definition graph's context, and definitions stored
+ * inside that graph move to the graph's own list, so converting the subnet
+ * again gives the same definition.
  */
 export function instanceToSubnet<G extends Graph>(graph: G, nodePath: string): G {
   const node = getNode(graph, nodePath);
   const definition = node && findDefinition(graph, node);
   if (!definition?.graph) throw new Error(`"${nodePath}" is not an instance of a definition with a graph`);
-  return updateNodeAtPath(graph, nodePath, instance => {
+  const inner = definition.graph;
+  const context = inner.context ?? definition.context;
+  const inlined = updateNodeAtPath(graph, nodePath, instance => {
     const subnet: Node = { name: instance.name, type: SUBNET };
+    if (context !== (graph.context ?? '')) subnet.context = context;
     if (instance.props) subnet.props = instance.props;
     if (instance.meta) subnet.meta = instance.meta;
-    subnet.nodes = definition.graph.nodes;
-    subnet.edges = definition.graph.edges;
+    subnet.nodes = inner.nodes;
+    subnet.edges = inner.edges;
     return subnet;
   });
+  const known = graph.definitions ?? [];
+  const nested = (inner.definitions ?? []).filter(
+    d => !known.some(k => k.context === d.context && definitionType(k) === definitionType(d))
+  );
+  return nested.length ? { ...inlined, definitions: [...known, ...nested] } : inlined;
 }
 
 // =============================================================================

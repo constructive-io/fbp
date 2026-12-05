@@ -285,8 +285,33 @@ describe('promoting a parameter', () => {
 
       // one instance can become its own editable subnet again
       const inline = instanceToSubnet(two, '/checkout');
-      expect(getNode(inline, '/checkout')).toEqual(getNode(set, '/checkout'));
+      // the graph names no context, so the subnet keeps the definition's
+      expect(getNode(inline, '/checkout')).toEqual({ ...getNode(set, '/checkout'), context: 'js' });
       expect(getNode(inline, '/checkout2').type).toBe('shop:checkout');
+    });
+
+    it('a stored definition converts back to a subnet and again to the same definition', () => {
+      const identity = { context: 'web', category: 'shop', name: 'card' };
+      const helper = { context: 'web', category: 'shop', name: 'helper', inputs: [] as [], outputs: [] as [], props: [] as [] };
+      const graph: Graph = {
+        name: 'g',
+        context: 'js',
+        nodes: [{ name: 'card', type: 'subnet', context: 'web', edges: [], nodes: [
+          { name: 'prop_title', type: 'graphProp', props: [{ name: 'propName', value: 'title' }] },
+          { name: 'text', type: 'shop:helper', props: [{ name: 'value', value: { ref: './prop_title' } }] }
+        ] }],
+        edges: []
+      };
+      const defined = defineSubnet(graph, '/card', identity);
+      // a definition may carry the definitions its own graph uses
+      const [card] = defined.definitions;
+      const stored: Graph = { ...defined, definitions: [{ ...card, graph: { ...card.graph, definitions: [helper] } }] };
+
+      const inline = instanceToSubnet(stored, '/card');
+      // the inner context and the inner definitions are kept
+      expect(getNode(inline, '/card')).toEqual(getNode(graph, '/card'));
+      expect(inline.definitions).toEqual([...stored.definitions, helper]);
+      expect(subnetToDefinition(getNode(inline, '/card'), identity)).toEqual(card);
     });
 
     it('a definition stands alone: outside references are refused, absolute ones made relative', () => {

@@ -286,7 +286,7 @@ function openGraph(
 
       // One evaluation of the inner graph serves every output port.
       const pull = openGraph(
-        { name: `${nodeName}_subnet`, context: graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
+        { name: `${nodeName}_subnet`, context: node.context || graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
         { definitions, inputs: subnetInputs, props: subnetProps, absent: absentInputs },
         assetPath,
         [...scopePath, nodeName],
