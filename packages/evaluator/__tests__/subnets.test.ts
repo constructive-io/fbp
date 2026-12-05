@@ -105,6 +105,43 @@ describe('subnets and promoted parameters', () => {
     expect(await run(second, 'sale', 'sum')).toBe(3);
     expect(await run(second)).toBe(240);
 
+    // a stored definition with no graph describes a node; the implementation passed in still runs
+    const described: Graph = {
+      ...defined,
+      definitions: [...defined.definitions, { context: 'js', category: 'math', name: 'add', inputs: [], outputs: [], props: [] }]
+    };
+    expect(await run(described)).toBe(240);
+
+    // a definition stored inside another definition's graph is found from there
+    const [pricing] = defined.definitions;
+    const nested: Graph = {
+      ...defined,
+      nodes: defined.nodes.map(n => (n.name === 'pricing' ? { ...n, type: 'shop:wrapper' } : n)),
+      definitions: [{
+        ...pricing,
+        name: 'wrapper',
+        graph: {
+          name: 'wrapper',
+          context: 'js',
+          definitions: [pricing],
+          nodes: [
+            ...pricing.graph.nodes.filter(n => n.type.startsWith('graph')),
+            { name: 'inner', type: 'shop:pricing', props: [{ name: 'rate', value: { ref: './' + pricing.graph.nodes.find(n => n.type === 'graphProp').name } }] }
+          ],
+          edges: pricing.graph.edges
+            .filter(e => pricing.graph.nodes.some(n => n.type.startsWith('graph') && (n.name === e.src.node || n.name === e.dst.node)))
+            .map(e => {
+              const boundary = (name: string) => pricing.graph.nodes.find(n => n.name === name);
+              const port = (name: string) => boundary(name).props.find(p => p.name === 'portName').value as string;
+              return boundary(e.src.node).type.startsWith('graph')
+                ? { src: e.src, dst: { node: 'inner', port: port(e.src.node) } }
+                : { src: { node: 'inner', port: port(e.dst.node) }, dst: e.dst };
+            })
+        }
+      }]
+    };
+    expect(await run(nested)).toBe(240);
+
     // a definition used inside another subnet is found there too
     const wrapped = createSubnet<Graph>(second, '/', 'outer', ['pricing']);
     expect(getNode(wrapped, '/outer/pricing').type).toBe('shop:pricing');
@@ -201,6 +238,7 @@ describe('subnets and promoted parameters', () => {
         { name: 'onYes', type: 't:tap' },
         { name: 'onNo', type: 't:tap' },
         { name: 'join', type: 't:either' },
+        { name: 'show', type: 't:tap' },
         { name: 'count', type: 'math:add' }
       ],
       edges: [
@@ -208,6 +246,7 @@ describe('subnets and promoted parameters', () => {
         { src: { node: 'pick', port: 'no' }, dst: { node: 'onNo', port: 'in' } },
         { src: { node: 'onYes', port: 'out' }, dst: { node: 'join', port: 'a' } },
         { src: { node: 'onNo', port: 'out' }, dst: { node: 'join', port: 'b' } },
+        { src: { node: 'join', port: 'value' }, dst: { node: 'show', port: 'in' } },
         { src: { node: 'onNo', port: 'out' }, dst: { node: 'count', port: 'a' } },
         { src: { node: 'onNo', port: 'runs' }, dst: { node: 'count', port: 'b' } }
       ]
@@ -223,6 +262,25 @@ describe('subnets and promoted parameters', () => {
     // the subnet has two outputs (out = 1, runs = 3); the node inside ran once for both
     expect(await result('no', 'count', 'sum')).toBe(4);
     expect(runs).toBe(3);
+
+    // stored as a definition, the arm behaves the same as it did inline
+    const stored = (take: string, outputNode: string, outputPort: string) =>
+      evaluate(defineSubnet(branch(take), '/arm', { context: 'js', category: 't', name: 'arm' }), {
+        definitions: defs, outputNode, outputPort
+      });
+    expect(await stored('yes', 'join', 'value')).toBe('yes arm');
+    expect(runs).toBe(4);
+    expect(await stored('no', 'join', 'value')).toBe('no arm');
+    expect(runs).toBe(5);
+
+    // a stored node fed by both arms still runs on the arm that arrived
+    const joined = (take: string) =>
+      evaluate(
+        defineSubnet(createSubnet<Graph>(branch(take), '/', 'merge', ['join']), '/merge', { context: 'js', category: 't', name: 'merge' }),
+        { definitions: defs, outputNode: 'show', outputPort: 'out' }
+      );
+    expect(await joined('yes')).toBe('yes arm');
+    expect(await joined('no')).toBe('no arm');
   });
 
   it('two props can read the same prop by reference, and an absolute reference loop is reported', async () => {
