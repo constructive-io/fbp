@@ -38,7 +38,10 @@ export const mathPipeline: ExampleFlow = {
         name: 'graphOutput1',
         type: 'core:graphOutput',
         meta: { x: 1000, y: 260 },
-        props: [{ name: 'portName', type: 'string', value: 'total' }],
+        props: [
+          { name: 'portName', type: 'string', value: 'total' },
+          { name: 'dataType', type: 'string', value: 'number' },
+        ],
       },
     ],
     edges: [

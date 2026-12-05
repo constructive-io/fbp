@@ -7,7 +7,7 @@ import {
   uiDefinitions,
   validateGraph,
 } from '@fbp/evaluator';
-import { definitionType, STRUCTURAL_TYPES } from '@fbp/spec';
+import { definitionType, derivePorts, STRUCTURAL_TYPES } from '@fbp/spec';
 import type { Graph, Node } from '@fbp/spec';
 
 import {
@@ -106,6 +106,11 @@ describe('local examples evaluate to their documented output', () => {
 
   it('hello-string renders its template', async () => {
     await expect(evaluateExample('hello-string')).resolves.toBe(helloStringExpectedOutput);
+  });
+
+  it('boundary nodes carry the type of the port they declare', () => {
+    expect(derivePorts(getExampleFlow('math-pipeline').graph).outputs).toEqual([{ name: 'total', type: 'number' }]);
+    expect(derivePorts(getExampleFlow('hello-string').graph).outputs).toEqual([{ name: 'greeting', type: 'string' }]);
   });
 
   it('math-pipeline computes (2 + 3) * 4', async () => {

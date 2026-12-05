@@ -29,7 +29,10 @@ export const codingAgent: ExampleFlow = {
         name: 'graphInput1',
         type: 'core:graphInput',
         meta: { x: 80, y: 200 },
-        props: [{ name: 'portName', type: 'string', value: 'request' }],
+        props: [
+          { name: 'portName', type: 'string', value: 'request' },
+          { name: 'dataType', type: 'string', value: 'string' },
+        ],
       },
       {
         name: 'string1',
