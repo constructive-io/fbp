@@ -2,7 +2,7 @@
  * @fbp/spec - Parameter panels
  *
  * A parameter panel is a form over a node's prop definitions: those of its
- * node definition, or for a subnet the ones derived from its `graphProp`
+ * node definition, or for a subnet the ones derived from its `core:graphProp`
  * nodes (`derivePropDefinitions`). Two documents describe the form:
  *
  *   paramsSchema(defs)  the data: a JSON Schema with one property per

@@ -28,9 +28,12 @@ export const codingSession: ExampleFlow = {
     nodes: [
       {
         name: 'graphInput1',
-        type: 'graphInput',
+        type: 'core:graphInput',
         meta: { x: 80, y: 200 },
-        props: [{ name: 'portName', type: 'string', value: 'request' }],
+        props: [
+          { name: 'portName', type: 'string', value: 'request' },
+          { name: 'dataType', type: 'string', value: 'string' },
+        ],
       },
       {
         name: 'boolean1',
@@ -51,7 +54,7 @@ export const codingSession: ExampleFlow = {
       { name: 'object1', type: 'json:object', meta: { x: 880, y: 240 } },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 1200, y: 240 },
         props: [{ name: 'portName', type: 'string', value: 'result' }],
       },
@@ -67,7 +70,5 @@ export const codingSession: ExampleFlow = {
       { src: { node: 'session1', port: 'summary' }, dst: { node: 'object1', port: 'summary' } },
       { src: { node: 'object1', port: 'value' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    inputs: [{ name: 'request', type: 'string' }],
-    outputs: [{ name: 'result', type: 'json' }],
   },
 };

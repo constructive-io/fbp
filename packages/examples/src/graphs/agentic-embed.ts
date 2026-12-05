@@ -42,7 +42,7 @@ export const agenticEmbed: ExampleFlow = {
       { name: 'object1', type: 'json:object', meta: { x: 820, y: 200 } },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 1140, y: 200 },
         props: [{ name: 'portName', type: 'string', value: 'result' }],
       },
@@ -54,6 +54,5 @@ export const agenticEmbed: ExampleFlow = {
       { src: { node: 'embed1', port: 'model' }, dst: { node: 'object1', port: 'model' } },
       { src: { node: 'object1', port: 'value' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    outputs: [{ name: 'result', type: 'json' }],
   },
 };

@@ -59,12 +59,12 @@ describe('graph.schema.json', () => {
       nodes: [
         {
           name: 'pricing',
-          type: 'subnet',
+          type: 'core:subnet',
           props: [{ name: 'rate', value: 0.5 }],
           nodes: [
             {
               name: 'prop_rate',
-              type: 'graphProp',
+              type: 'core:graphProp',
               props: [
                 { name: 'propName', value: 'rate' },
                 { name: 'dataType', value: 'number' },

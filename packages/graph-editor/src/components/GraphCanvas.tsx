@@ -394,8 +394,8 @@ export function GraphCanvas() {
     
     const definition = state.definitions.get(node.type);
     const ports = isOutput
-      ? (node.outputs || definition?.outputs || [])
-      : (node.inputs || definition?.inputs || []);
+      ? (definition?.outputs || [])
+      : (definition?.inputs || []);
     
     const portIndex = ports.findIndex(p => p.name === state.connecting.sourcePort);
     if (portIndex === -1) return null;

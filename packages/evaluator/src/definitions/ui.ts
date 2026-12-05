@@ -24,9 +24,9 @@ function coerceValue(value: any, valueType: string): any {
 
 // Boundary node definitions for graph inputs/outputs
 export const graphInputDef: NodeDefinitionWithImpl = {
-  context: 'core',
+  context: 'js',
   name: 'graphInput',
-  category: 'graph',
+  category: 'core',
   icon: 'arrow-right',
   inputs: [],
   outputs: [{ name: 'value', type: 'any' }],
@@ -39,9 +39,9 @@ export const graphInputDef: NodeDefinitionWithImpl = {
 };
 
 export const graphOutputDef: NodeDefinitionWithImpl = {
-  context: 'core',
+  context: 'js',
   name: 'graphOutput',
-  category: 'graph',
+  category: 'core',
   icon: 'arrow-left',
   inputs: [{ name: 'value', type: 'any' }],
   outputs: [],
@@ -53,9 +53,9 @@ export const graphOutputDef: NodeDefinitionWithImpl = {
 };
 
 export const graphPropDef: NodeDefinitionWithImpl = {
-  context: 'core',
+  context: 'js',
   name: 'graphProp',
-  category: 'graph',
+  category: 'core',
   icon: 'settings',
   inputs: [],
   outputs: [{ name: 'value', type: 'any' }],

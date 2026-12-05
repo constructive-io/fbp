@@ -17,16 +17,13 @@
  */
 
 import { getNode, getNodes, insertNode, updateNodeAtPath } from './api';
+import { definitionKey, definitionType, findDefinition, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions, SUBNET } from './definitions';
 import { getParentPath, isRootPath, joinPath, parsePath } from './path';
 import { findRefs, isRef, movedPath, relativeRef, resolveRef, rewriteRefs } from './refs';
 import type { Edge, Graph, Node, NodeDefinition, PortDef, PropDef, PropValue } from './types';
 
-export const SUBNET = 'subnet';
-export const GRAPH_INPUT = 'graphInput';
-export const GRAPH_OUTPUT = 'graphOutput';
-export const GRAPH_PROP = 'graphProp';
 
-/** The least a node needs for its interface to be read; `Node` of both `@fbp/spec` and `@fbp/types` fits. */
+/** The least a node needs for its interface to be read */
 export interface NodeLike {
   name: string;
   type: string;
@@ -79,7 +76,7 @@ export function isSubnet(node: NodeLike): boolean {
   return Array.isArray(node.nodes);
 }
 
-/** Ports of a subnet (or graph), read from its `graphInput` and `graphOutput` nodes. */
+/** Ports of a subnet (or graph), read from its `core:graphInput` and `core:graphOutput` nodes. */
 export function derivePorts(scope: ScopeLike): { inputs: PortDef[]; outputs: PortDef[] } {
   return {
     inputs: boundaries(scope, GRAPH_INPUT).map(portOf),
@@ -87,7 +84,7 @@ export function derivePorts(scope: ScopeLike): { inputs: PortDef[]; outputs: Por
   };
 }
 
-/** Parameters of a subnet (or graph), read from its `graphProp` nodes, in panel order. */
+/** Parameters of a subnet (or graph), read from its `core:graphProp` nodes, in panel order. */
 export function derivePropDefinitions(scope: ScopeLike): PropDef[] {
   return boundaries(scope, GRAPH_PROP).map(({ node, props }) => {
     const def: PropDef = { name: props.propName ?? node.name };
@@ -126,21 +123,6 @@ export function subnetToDefinition(
 
 export type DefinitionIdentity = Pick<NodeDefinition, 'context' | 'category' | 'name'> & Partial<NodeDefinition>;
 
-/** The `type` an instance of a definition carries: `category:name`. */
-export function definitionType(definition: Pick<NodeDefinition, 'category' | 'name'>): string {
-  return `${definition.category}:${definition.name}`;
-}
-
-/**
- * The definition stored in `graph.definitions` that a node is an instance of.
- * Its `graph` is what the instance runs, and what an editor shows when the
- * user enters the instance.
- */
-export function findDefinition(graph: Graph, node: Pick<Node, 'type' | 'context'>): NodeDefinition | undefined {
-  const context = node.context ?? graph.context ?? '';
-  return (graph.definitions ?? []).find(d => d.context === context && definitionType(d) === node.type);
-}
-
 // The inner graph of a definition stands alone: references stay inside it and are relative.
 function detach(nodes: Node[], scope: string[], root: string): Node[] {
   return nodes.map(node => {
@@ -172,8 +154,9 @@ function detach(nodes: Node[], scope: string[], root: string): Node[] {
 export function defineSubnet<G extends Graph>(graph: G, subnetPath: string, identity: DefinitionIdentity): G {
   const subnet = getNode(graph, subnetPath);
   if (!subnet || subnet.type !== SUBNET) throw new Error(`"${subnetPath}" is not a subnet`);
-  if ((graph.definitions ?? []).some(d => d.context === identity.context && definitionType(d) === definitionType(identity))) {
-    throw new Error(`A definition "${identity.context}:${definitionType(identity)}" already exists`);
+  graph = hoistDefinitions(graph);
+  if ((graph.definitions ?? []).some(d => definitionKey(d) === definitionKey(identity))) {
+    throw new Error(`A definition "${definitionKey(identity)}" already exists`);
   }
   const definition = subnetToDefinition(
     { ...subnet, nodes: detach(subnet.nodes ?? [], parsePath(subnetPath), subnetPath) },
@@ -192,23 +175,23 @@ export function defineSubnet<G extends Graph>(graph: G, subnetPath: string, iden
 /**
  * Turn one instance back into a subnet holding its own copy of the
  * definition's graph, so it can be edited without changing the definition.
- * The subnet keeps the definition graph's context, and definitions stored
- * inside that graph move to the graph's own list, so converting the subnet
- * again gives the same definition.
+ * The subnet keeps the definition graph's context. Definitions live in the
+ * graph's one root table, so the copy finds the types it uses there.
  */
 export function instanceToSubnet<G extends Graph>(graph: G, nodePath: string): G {
+  graph = hoistDefinitions(graph);
   const node = getNode(graph, nodePath);
-  const definition = node && findDefinition(graph, node);
-  if (!definition?.graph) throw new Error(`"${nodePath}" is not an instance of a definition with a graph`);
-  const inner = definition.graph;
-  const context = inner.context ?? definition.context;
-  // The context the subnet would inherit where it sits: the nearest one named above it.
+  // The context the node inherits where it sits: the nearest one named above it.
   let enclosing = graph.context ?? '';
   const above = parsePath(nodePath).slice(0, -1);
   above.forEach((_, i) => {
     enclosing = getNode(graph, joinPath(above.slice(0, i + 1)))?.context ?? enclosing;
   });
-  const inlined = updateNodeAtPath(graph, nodePath, instance => {
+  const definition = node && findDefinition(graph, node, enclosing);
+  if (!definition?.graph) throw new Error(`"${nodePath}" is not an instance of a definition with a graph`);
+  const inner = definition.graph;
+  const context = inner.context ?? definition.context;
+  return updateNodeAtPath(graph, nodePath, instance => {
     const subnet: Node = { name: instance.name, type: SUBNET };
     if (context !== enclosing) subnet.context = context;
     if (instance.props) subnet.props = instance.props;
@@ -217,11 +200,6 @@ export function instanceToSubnet<G extends Graph>(graph: G, nodePath: string): G
     subnet.edges = inner.edges;
     return subnet;
   });
-  const known = graph.definitions ?? [];
-  const nested = (inner.definitions ?? []).filter(
-    d => !known.some(k => k.context === d.context && definitionType(k) === definitionType(d))
-  );
-  return nested.length ? { ...inlined, definitions: [...known, ...nested] } : inlined;
 }
 
 // =============================================================================
@@ -253,8 +231,8 @@ function updateScope<G extends Graph>(
  * Collapse nodes of one scope into a new subnet there.
  *
  * Edges between the collapsed nodes move inside. Each wire crossing the
- * selection becomes a port: a `graphInput` per outside source and a
- * `graphOutput` per inside source, named after the port they connect to.
+ * selection becomes a port: a `core:graphInput` per outside source and a
+ * `core:graphOutput` per inside source, named after the port they connect to.
  * References between the collapsed nodes and out of them are rewritten.
  *
  * Throws when a node left outside sits between collapsed nodes (the subnet
@@ -431,7 +409,7 @@ function findGraphProp(nodes: NodeLike[], propName: string): NodeLike | undefine
 /**
  * Promote a parameter of a node to the subnet (or graph) that holds it.
  *
- * Adds a `graphProp` beside the node, carrying the parameter's definition and
+ * Adds a `core:graphProp` beside the node, carrying the parameter's definition and
  * form metadata, and points the node's prop at it. The value the node had
  * becomes the parameter's default. Promoting to a name that is already a
  * parameter of the subnet links the node to that one, so one parameter can

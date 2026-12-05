@@ -4,7 +4,7 @@
     "noEmit": true,
     "rootDir": "..",
     "paths": {
-      "@fbp/types": ["../types/src/index.ts"],
+      "@fbp/spec": ["../spec/src/index.ts"],
       "@fbp/evaluator": ["../evaluator/src/index.ts"]
     }
   },

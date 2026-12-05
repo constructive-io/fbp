@@ -1,4 +1,4 @@
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 /**
  * What an example needs before it can run.

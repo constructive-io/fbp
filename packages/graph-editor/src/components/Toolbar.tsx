@@ -1,4 +1,5 @@
-import type { NodeDefinition } from '@fbp/types';
+import { definitionType } from '@fbp/spec';
+import type { NodeDefinition } from '@fbp/spec';
 import React, { useState } from 'react';
 
 import { useGraph } from '../context/GraphContext';
@@ -25,7 +26,7 @@ interface NodePaletteItemProps {
 }
 
 function NodePaletteItem({ definition, onDragStart }: NodePaletteItemProps) {
-  const shortName = definition.name.split('/').pop() || definition.name;
+  const shortName = definition.name;
   
   return (
     <div
@@ -60,8 +61,8 @@ export function Toolbar() {
 
   const handleAddNode = (definition: NodeDefinition) => {
     const newNode = {
-      name: `${definition.name.split('/').pop()}_${Date.now().toString(36)}`,
-      type: definition.name,
+      name: `${definition.name}_${Date.now().toString(36)}`,
+      type: definitionType(definition),
       meta: { x: 200, y: 200 }
     };
     dispatch({ type: 'ADD_NODE', node: newNode });
@@ -94,7 +95,7 @@ export function Toolbar() {
                         className="px-2 py-1.5 bg-zinc-800 hover:bg-zinc-700 rounded cursor-pointer text-xs text-zinc-300 transition-colors"
                         title={`Click to add ${def.name}`}
                       >
-                        {def.name.split('/').pop()}
+                        {def.name}
                       </div>
                     ))}
                   </div>

@@ -32,7 +32,7 @@ export const failedCheckFanout: ExampleFlow = {
     nodes: [
       {
         name: 'graphInput1',
-        type: 'graphInput',
+        type: 'core:graphInput',
         meta: { x: 80, y: 200 },
         props: [{ name: 'portName', type: 'string', value: 'checks' }],
       },
@@ -56,7 +56,7 @@ export const failedCheckFanout: ExampleFlow = {
       { name: 'object1', type: 'json:object', meta: { x: 1500, y: 220 } },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 1840, y: 220 },
         props: [{ name: 'portName', type: 'string', value: 'plan' }],
       },
@@ -78,7 +78,5 @@ export const failedCheckFanout: ExampleFlow = {
       { src: { node: 'filter1', port: 'dropped_count' }, dst: { node: 'object1', port: 'passed' } },
       { src: { node: 'object1', port: 'value' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    inputs: [{ name: 'checks', type: 'json' }],
-    outputs: [{ name: 'plan', type: 'json' }],
   },
 };

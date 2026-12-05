@@ -35,9 +35,12 @@ export const helloString: ExampleFlow = {
       },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 720, y: 180 },
-        props: [{ name: 'portName', type: 'string', value: 'greeting' }],
+        props: [
+          { name: 'portName', type: 'string', value: 'greeting' },
+          { name: 'dataType', type: 'string', value: 'string' },
+        ],
       },
     ],
     edges: [
@@ -45,7 +48,6 @@ export const helloString: ExampleFlow = {
       { src: { node: 'string2', port: 'value' }, dst: { node: 'template1', port: 'what' } },
       { src: { node: 'template1', port: 'value' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    outputs: [{ name: 'greeting', type: 'string' }],
   },
 };
 

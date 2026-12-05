@@ -36,9 +36,12 @@ export const mathPipeline: ExampleFlow = {
       { name: 'multiply1', type: 'math:multiply', meta: { x: 700, y: 260 } },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 1000, y: 260 },
-        props: [{ name: 'portName', type: 'string', value: 'total' }],
+        props: [
+          { name: 'portName', type: 'string', value: 'total' },
+          { name: 'dataType', type: 'string', value: 'number' },
+        ],
       },
     ],
     edges: [
@@ -48,7 +51,6 @@ export const mathPipeline: ExampleFlow = {
       { src: { node: 'number3', port: 'value' }, dst: { node: 'multiply1', port: 'b' } },
       { src: { node: 'multiply1', port: 'product' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    outputs: [{ name: 'total', type: 'number' }],
   },
 };
 

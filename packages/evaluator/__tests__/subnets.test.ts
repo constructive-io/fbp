@@ -9,7 +9,7 @@ import {
   setParam,
   subnetToDefinition
 } from '@fbp/spec';
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 import { mathDefinitions } from '../__fixtures__/math-definitions';
 import { evaluate } from '../src/evaluate';
@@ -125,15 +125,15 @@ describe('subnets and promoted parameters', () => {
           context: 'js',
           definitions: [pricing],
           nodes: [
-            ...pricing.graph.nodes.filter(n => n.type.startsWith('graph')),
-            { name: 'inner', type: 'shop:pricing', props: [{ name: 'rate', value: { ref: './' + pricing.graph.nodes.find(n => n.type === 'graphProp').name } }] }
+            ...pricing.graph.nodes.filter(n => n.type.startsWith('core:graph')),
+            { name: 'inner', type: 'shop:pricing', props: [{ name: 'rate', value: { ref: './' + pricing.graph.nodes.find(n => n.type === 'core:graphProp').name } }] }
           ],
           edges: pricing.graph.edges
-            .filter(e => pricing.graph.nodes.some(n => n.type.startsWith('graph') && (n.name === e.src.node || n.name === e.dst.node)))
+            .filter(e => pricing.graph.nodes.some(n => n.type.startsWith('core:graph') && (n.name === e.src.node || n.name === e.dst.node)))
             .map(e => {
               const boundary = (name: string) => pricing.graph.nodes.find(n => n.name === name);
               const port = (name: string) => boundary(name).props.find(p => p.name === 'portName').value as string;
-              return boundary(e.src.node).type.startsWith('graph')
+              return boundary(e.src.node).type.startsWith('core:graph')
                 ? { src: e.src, dst: { node: 'inner', port: port(e.src.node) } }
                 : { src: { node: 'inner', port: port(e.dst.node) }, dst: e.dst };
             })
@@ -152,9 +152,9 @@ describe('subnets and promoted parameters', () => {
     const page: Graph = {
       name: 'page',
       context: 'web',
-      nodes: [{ name: 'data', type: 'subnet', context: 'js', nodes: [
+      nodes: [{ name: 'data', type: 'core:subnet', context: 'js', nodes: [
         { name: 'sum', type: 'math:add' },
-        { name: 'out', type: 'graphOutput', props: [{ name: 'portName', value: 'sum' }] }
+        { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', value: 'sum' }] }
       ], edges: [{ src: { node: 'sum', port: 'sum' }, dst: { node: 'out', port: 'value' } }] }],
       edges: []
     };
@@ -173,10 +173,10 @@ describe('subnets and promoted parameters', () => {
         { name: 'settings', type: 'const:number', props: [{ name: 'value', value: 7 }] },
         {
           name: 'inner',
-          type: 'subnet',
+          type: 'core:subnet',
           nodes: [
             { name: 'seven', type: 'const:number', props: [{ name: 'value', value: { ref: '../settings.value' } }] },
-            { name: 'output_value', type: 'graphOutput', props: [{ name: 'portName', value: 'value' }] }
+            { name: 'output_value', type: 'core:graphOutput', props: [{ name: 'portName', value: 'value' }] }
           ],
           edges: [{ src: { node: 'seven', port: 'value' }, dst: { node: 'output_value', port: 'value' } }]
         }
@@ -342,10 +342,10 @@ describe('subnets and promoted parameters', () => {
         { name: 'a', type: 'const:number', props: [{ name: 'value', value: 3 }] },
         {
           name: 'inner',
-          type: 'subnet',
+          type: 'core:subnet',
           nodes: [
             { name: 'a', type: 'const:number', props: [{ name: 'value', value: { ref: '/a' } }] },
-            { name: 'output_value', type: 'graphOutput', props: [{ name: 'portName', value: 'value' }] }
+            { name: 'output_value', type: 'core:graphOutput', props: [{ name: 'portName', value: 'value' }] }
           ],
           edges: [{ src: { node: 'a', port: 'value' }, dst: { node: 'output_value', port: 'value' } }]
         }

@@ -152,7 +152,7 @@ const newGraph = setPosition(graph, '/add1', 100, 200);
 
 ### Subnets and Promoted Parameters
 
-A subnet is a node with child `nodes`; its ports and parameters are derived from the boundary nodes inside it, never stored on it. A promoted parameter is a `graphProp` (`propName`, `dataType`, `default`, `options`, `schema`, `required`, and the form metadata `label`, `description`, `group`, `order`, `row`). An inner node takes it with `{ ref: './prop_rate' }`; the value set from outside is a prop on the subnet node, stored only when it differs from the default.
+A subnet is a node with child `nodes`; its ports and parameters are derived from the boundary nodes inside it, never stored on it. A promoted parameter is a `core:graphProp` (`propName`, `dataType`, `default`, `options`, `schema`, `required`, and the form metadata `label`, `description`, `group`, `order`, `row`). An inner node takes it with `{ ref: './prop_rate' }`; the value set from outside is a prop on the subnet node, stored only when it differs from the default.
 
 ```typescript
 import {
@@ -180,10 +180,12 @@ graph = unpromoteParam(graph, '/pricing', 'rate');
 subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' }); // digital asset
 ```
 
+**Types and identity.** A definition's identity is `(context, category, name)`; every node `type` is `category:name` (never a bare name), looked up in the node's effective context. The structural types are `core:subnet`, `core:graphInput`, `core:graphOutput`, `core:graphProp` (`SUBNET`, `GRAPH_INPUT`, `GRAPH_OUTPUT`, `GRAPH_PROP`), and `core` is reserved for them. A stored graph has one root `definitions` table (`hoistDefinitions` moves nested ones up). A node's `name` never finds a type. Duplicate identities and unknown types are errors before evaluation (`checkTypes`, `assertTypes`; helpers `parseType`, `definitionType`, `definitionKey`, `isNodeType`, `isStructuralType`, `isBoundaryType`).
+
 **Definitions.** `defineSubnet(graph, subnetPath, { context, category, name })` stores the subnet once in `graph.definitions` and replaces it with an instance `{ name, type: 'category:name', props }`; further instances are plain nodes of that type. The evaluator reads `graph.definitions` and runs the definition's inner graph for each instance. `findDefinition(graph, node)` looks an instance's definition up; `instanceToSubnet(graph, nodePath)` turns one instance back into an inline subnet. References inside a definition must stay inside it.
 
 
-References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are absolute or relative to the holder's scope (`./sibling`, `../outer`), with an optional `.prop` suffix. `renameNode` and `moveNode` rewrite the references pointing at the node they change. The evaluator resolves references and passes a subnet's props to its `graphProp` nodes.
+References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are absolute or relative to the holder's scope (`./sibling`, `../outer`), with an optional `.prop` suffix. `renameNode` and `moveNode` rewrite the references pointing at the node they change. The evaluator resolves references and passes a subnet's props to its `core:graphProp` nodes.
 
 ## Example: Simple Math Graph
 
@@ -192,7 +194,7 @@ References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are ab
   "nodes": [
     { 
       "name": "input_a", 
-      "type": "graphInput", 
+      "type": "core:graphInput", 
       "meta": { "x": 0, "y": 0 },
       "props": [
         { "name": "portName", "value": "a" }, 
@@ -201,7 +203,7 @@ References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are ab
     },
     { 
       "name": "input_b", 
-      "type": "graphInput", 
+      "type": "core:graphInput", 
       "meta": { "x": 0, "y": 100 },
       "props": [
         { "name": "portName", "value": "b" }, 
@@ -215,7 +217,7 @@ References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are ab
     },
     { 
       "name": "output_sum", 
-      "type": "graphOutput", 
+      "type": "core:graphOutput", 
       "meta": { "x": 400, "y": 50 },
       "props": [
         { "name": "portName", "value": "sum" }, 

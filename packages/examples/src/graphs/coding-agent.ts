@@ -27,9 +27,12 @@ export const codingAgent: ExampleFlow = {
     nodes: [
       {
         name: 'graphInput1',
-        type: 'graphInput',
+        type: 'core:graphInput',
         meta: { x: 80, y: 200 },
-        props: [{ name: 'portName', type: 'string', value: 'request' }],
+        props: [
+          { name: 'portName', type: 'string', value: 'request' },
+          { name: 'dataType', type: 'string', value: 'string' },
+        ],
       },
       {
         name: 'string1',
@@ -61,7 +64,7 @@ export const codingAgent: ExampleFlow = {
       { name: 'object1', type: 'json:object', meta: { x: 1240, y: 280 } },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 1560, y: 280 },
         props: [{ name: 'portName', type: 'string', value: 'result' }],
       },
@@ -78,7 +81,5 @@ export const codingAgent: ExampleFlow = {
       { src: { node: 'code1', port: 'thread_id' }, dst: { node: 'object1', port: 'thread' } },
       { src: { node: 'object1', port: 'value' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    inputs: [{ name: 'request', type: 'string' }],
-    outputs: [{ name: 'result', type: 'json' }],
   },
 };

@@ -1,4 +1,4 @@
-import type { Graph, PropDefinition } from '@fbp/types';
+import type { Graph, PropDef } from '@fbp/spec';
 import { clsx } from 'clsx';
 import React, { useCallback, useEffect, useMemo, useRef,useState } from 'react';
 
@@ -37,7 +37,7 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
   // Get the selected node for evaluation (use scoped nodes for current scope level)
   const selectedNodeId = selectedNodeIds.length === 1 ? selectedNodeIds[0] : null;
   const selectedNode = selectedNodeId ? scopedNodes.find(n => n.name === selectedNodeId) : null;
-  const isOutputNode = selectedNode?.type === 'graphOutput';
+  const isOutputNode = selectedNode?.type === 'core:graphOutput';
   
   // Compute boundary node info (safe even when no node selected)
   // Boundary nodes are identified by their type property, not by name prefix
@@ -93,12 +93,9 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
       context: state.graph.context,
       nodes: scopedNodes,
       edges: scopedEdges,
-      inputs: state.graph.inputs,
-      outputs: state.graph.outputs,
-      props: state.graph.props,
       definitions: state.graph.definitions
     };
-  }, [state.cwd, state.graph.name, state.graph.context, state.graph.inputs, state.graph.outputs, state.graph.props, state.graph.definitions, scopedNodes, scopedEdges]);
+  }, [state.cwd, state.graph.name, state.graph.context, state.graph.definitions, scopedNodes, scopedEdges]);
   
   // Evaluate when output node is selected and we have evaluateFn
   const handleEvaluate = useCallback(async () => {
@@ -242,7 +239,7 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
           </div>
         )}
 
-        {node.type === 'graphOutput' && (
+        {node.type === 'core:graphOutput' && (
           <div className="mt-6 pt-4 border-t border-zinc-800">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs text-zinc-500 uppercase tracking-wider">Evaluated Result</span>
@@ -299,7 +296,7 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
 }
 
 interface PropertyFieldProps {
-  definition: PropDefinition;
+  definition: PropDef;
   value: unknown;
   onChange: (value: unknown) => void;
   isChannelRef: boolean;

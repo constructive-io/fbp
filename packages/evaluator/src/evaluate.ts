@@ -1,28 +1,11 @@
-import { derivePorts, derivePropDefinitions, isRef, joinPath, parsePath, resolveRef } from '@fbp/spec';
-import type { Edge, Graph, Node } from '@fbp/types';
+import {
+  assertTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP,
+  hoistDefinitions, isRef, joinPath, parsePath, resolveRef, SUBNET, typeKey
+} from '@fbp/spec';
+import type { Edge, Graph, Node } from '@fbp/spec';
 
 import { findCycle, formatCycle } from './cycles';
 import type { EvaluateOptions,NodeDefinitionWithImpl } from './types';
-
-/**
- * Build a definition map key from context, category, and name.
- */
-function defKey(context: string, category: string, name: string): string {
-  return `${context}:${category}:${name}`;
-}
-
-/**
- * Parse a node type (e.g., 'math:add' or 'const/string') into [category, name].
- * Colon is the canonical separator (category:name); slash is checked as fallback
- * for legacy graph files. Boundary nodes (no separator) default to ['core', type].
- */
-function parseTaskIdentifier(type: string): [string, string] {
-  const colonIdx = type.indexOf(':');
-  if (colonIdx !== -1) return [type.slice(0, colonIdx), type.slice(colonIdx + 1)];
-  const slashIdx = type.indexOf('/');
-  if (slashIdx !== -1) return [type.slice(0, slashIdx), type.slice(slashIdx + 1)];
-  return ['core', type];
-}
 
 /**
  * Evaluate a graph starting from the specified output node/port.
@@ -32,9 +15,19 @@ function parseTaskIdentifier(type: string): [string, string] {
  * @param graph - The graph to evaluate
  * @param options - Evaluation options including definitions, output node/port, and external inputs
  * @returns Promise resolving to the value at the specified output port
+ * @throws before anything runs if a node type is not `category:name`, names no
+ *   known definition, or two definitions share an identity
  */
 export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<any> {
-  const outputs = await openGraph(graph, options, [])(options.outputNode);
+  // One definition table: the graph's own (nested ones hoisted into it) beside the host's.
+  const root = hoistDefinitions(graph);
+  const host = hoistDefinitions({ nodes: [], edges: [], definitions: options.definitions }).definitions as NodeDefinitionWithImpl[];
+  assertTypes(root, { definitions: host });
+  // A stored definition with no graph only describes a node, so it never replaces one that can run.
+  const supplied = new Set(host.map(definitionKey));
+  const stored = ((root.definitions ?? []) as NodeDefinitionWithImpl[]).filter(d => !supplied.has(definitionKey(d)));
+  const definitions = stored.length ? [...host, ...stored] : host;
+  const outputs = await openGraph(root, { ...options, definitions }, [])(options.outputNode);
   return outputs[options.outputPort];
 }
 
@@ -95,13 +88,7 @@ function openGraph(
   parentScope?: Scope
 ): (nodeName: string) => Promise<Record<string, any>> {
   const { inputs = {}, props = {}, absent } = options;
-  // Definitions stored in the graph (converted subnets) join the ones passed in, for this graph and everything inside it.
-  // A stored definition with no graph only describes a node, so it never replaces one that can run.
-  const supplied = new Set(options.definitions.map(d => defKey(d.context, d.category ?? 'core', d.name)));
-  const stored = ((graph.definitions ?? []) as NodeDefinitionWithImpl[]).filter(
-    d => d.graph || !supplied.has(defKey(d.context, d.category ?? 'core', d.name))
-  );
-  const definitions = stored.length ? [...options.definitions, ...stored] : options.definitions;
+  const { definitions } = options;
 
   // Reject cycles up front, as the validator and the SQL gate do: pulling
   // through a loop would otherwise recurse until the stack overflows.
@@ -118,7 +105,7 @@ function openGraph(
 
   const defMap = new Map<string, NodeDefinitionWithImpl>();
   for (const def of definitions) {
-    defMap.set(defKey(def.context, def.category ?? 'core', def.name), def);
+    defMap.set(definitionKey(def), def);
   }
 
   // Graph-level context used as default for node lookups
@@ -196,7 +183,7 @@ function openGraph(
 
     // Handle system nodes (graphInput, graphOutput, graphProp)
     // System nodes are identified by their type name — reserved, no definition lookup needed
-    if (node.type === 'graphInput') {
+    if (node.type === GRAPH_INPUT) {
       // Get the port name from the portName property
       const portNameProp = node.props?.find(p => p.name === 'portName');
       const inputName = (portNameProp?.value as string) || nodeName;
@@ -216,7 +203,7 @@ function openGraph(
       return result;
     }
 
-    if (node.type === 'graphProp') {
+    if (node.type === GRAPH_PROP) {
       // Get the prop name from the propName property
       const propNameProp = node.props?.find(p => p.name === 'propName');
       const propName = (propNameProp?.value as string) || nodeName;
@@ -229,7 +216,7 @@ function openGraph(
       return result;
     }
 
-    if (node.type === 'graphOutput') {
+    if (node.type === GRAPH_OUTPUT) {
       // graphOutput is a pass-through: evaluate its upstream 'value' input
       const portEdges = edgesByDst.get(nodeName);
       const edges = portEdges?.get('value') ?? [];
@@ -248,12 +235,11 @@ function openGraph(
       return result;
     }
 
-    // Handle subnet nodes (type: 'subnet' with inline nodes/edges)
-    if (node.type === 'subnet' && node.nodes) {
+    // Handle subnet nodes (inline nodes/edges)
+    if (node.type === SUBNET) {
       // The interface is derived from the boundary nodes inside the subnet.
-      const derived = derivePorts(node);
-      const inputPorts = node.inputs ?? derived.inputs;
-      const outputPorts = node.outputs ?? derived.outputs;
+      const children = node.nodes ?? [];
+      const { inputs: inputPorts, outputs: outputPorts } = derivePorts(node);
 
       // Collect inputs for the subnet by evaluating upstream nodes
       const subnetInputs: Record<string, any> = {};
@@ -286,7 +272,7 @@ function openGraph(
 
       // One evaluation of the inner graph serves every output port.
       const pull = openGraph(
-        { name: `${nodeName}_subnet`, context: node.context || graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
+        { name: `${nodeName}_subnet`, context: node.context || graphContext || undefined, nodes: children, edges: node.edges ?? [] },
         { definitions, inputs: subnetInputs, props: subnetProps, absent: absentInputs },
         assetPath,
         [...scopePath, nodeName],
@@ -294,8 +280,8 @@ function openGraph(
       );
       const subnetOutputs: Record<string, any> = {};
       for (const outputPort of outputPorts) {
-        const outputBoundaryNode = node.nodes.find(n =>
-          n.type === 'graphOutput' && n.props?.find(p => p.name === 'portName')?.value === outputPort.name
+        const outputBoundaryNode = children.find(n =>
+          n.type === GRAPH_OUTPUT && n.props?.find(p => p.name === 'portName')?.value === outputPort.name
         );
         if (!outputBoundaryNode) {
           throw new Error(`Output boundary node not found for port: ${outputPort.name}`);
@@ -310,8 +296,7 @@ function openGraph(
 
     // Get the definition for this node — resolve context from node override or graph default
     const nodeContext = node.context || graphContext;
-    const [nodeCategory, nodeDefName] = parseTaskIdentifier(node.type);
-    const key = defKey(nodeContext, nodeCategory, nodeDefName);
+    const key = typeKey(nodeContext, node.type);
     const definition = defMap.get(key);
     if (!definition) {
       throw new Error(`No definition found for node: ${nodeContext}:${node.type}`);
@@ -419,12 +404,12 @@ function openGraph(
 
       // One evaluation of the asset's graph serves every output port.
       const pull = openGraph(
-        { name: `${nodeName}_asset`, context: assetGraph.context, nodes: assetGraph.nodes, edges: assetGraph.edges, definitions: assetGraph.definitions },
+        { name: `${nodeName}_asset`, context: assetGraph.context || definition.context, nodes: assetGraph.nodes, edges: assetGraph.edges },
         { definitions, inputs: nodeInputs, props: nodeProps, absent: absentInputs },
         [...assetPath, key]
       );
       const assetOutputs: Record<string, any> = {};
-      for (const outputBoundaryNode of assetGraph.nodes.filter(n => n.type === 'graphOutput')) {
+      for (const outputBoundaryNode of assetGraph.nodes.filter(n => n.type === GRAPH_OUTPUT)) {
         const portNameProp = outputBoundaryNode.props?.find(p => p.name === 'portName');
         const result = await pull(outputBoundaryNode.name);
         if ('value' in result) assetOutputs[(portNameProp?.value as string) || outputBoundaryNode.name] = result.value;

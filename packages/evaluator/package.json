@@ -19,8 +19,7 @@
     "test": "jest --config jest.config.js"
   },
   "dependencies": {
-    "@fbp/spec": "workspace:*",
-    "@fbp/types": "workspace:*"
+    "@fbp/spec": "workspace:*"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",

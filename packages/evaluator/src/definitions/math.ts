@@ -65,9 +65,28 @@ export const subtractDef: NodeDefinitionWithImpl = {
   })
 };
 
+export const divideDef: NodeDefinitionWithImpl = {
+  context: 'js',
+  name: 'divide',
+  category: 'math',
+  icon: 'divide',
+  inputs: [
+    { name: 'a', type: 'number' },
+    { name: 'b', type: 'number' }
+  ],
+  outputs: [{ name: 'quotient', type: 'number' }],
+  description: 'Divides a by b',
+  impl: (inputs) => {
+    const divisor = inputs.b ?? 1;
+    if (divisor === 0) throw new Error('math:divide cannot divide by zero');
+    return { quotient: (inputs.a ?? 0) / divisor };
+  }
+};
+
 export const mathDefinitions: NodeDefinitionWithImpl[] = [
   constNumberDef,
   addDef,
   multiplyDef,
-  subtractDef
+  subtractDef,
+  divideDef
 ];

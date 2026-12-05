@@ -75,7 +75,7 @@ export const agenticKit: ExampleFlow = {
       { name: 'object1', type: 'json:object', meta: { x: 1100, y: 300 } },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 1420, y: 300 },
         props: [{ name: 'portName', type: 'string', value: 'result' }],
       },
@@ -92,6 +92,5 @@ export const agenticKit: ExampleFlow = {
       { src: { node: 'chat1', port: 'content' }, dst: { node: 'object1', port: 'answer' } },
       { src: { node: 'object1', port: 'value' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    outputs: [{ name: 'result', type: 'json' }],
   },
 };

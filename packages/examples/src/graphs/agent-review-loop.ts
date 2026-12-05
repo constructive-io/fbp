@@ -33,9 +33,12 @@ export const agentReviewLoop: ExampleFlow = {
     nodes: [
       {
         name: 'graphInput1',
-        type: 'graphInput',
+        type: 'core:graphInput',
         meta: { x: 80, y: 240 },
-        props: [{ name: 'portName', type: 'string', value: 'request' }],
+        props: [
+          { name: 'portName', type: 'string', value: 'request' },
+          { name: 'dataType', type: 'string', value: 'string' },
+        ],
       },
       {
         name: 'string1',
@@ -85,7 +88,7 @@ export const agentReviewLoop: ExampleFlow = {
       { name: 'object1', type: 'json:object', meta: { x: 2560, y: 260 } },
       {
         name: 'graphOutput1',
-        type: 'graphOutput',
+        type: 'core:graphOutput',
         meta: { x: 2880, y: 260 },
         props: [{ name: 'portName', type: 'string', value: 'result' }],
       },
@@ -119,7 +122,5 @@ export const agentReviewLoop: ExampleFlow = {
       { src: { node: 'code1', port: 'branch' }, dst: { node: 'object1', port: 'branch' } },
       { src: { node: 'object1', port: 'value' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    inputs: [{ name: 'request', type: 'string' }],
-    outputs: [{ name: 'result', type: 'json' }],
   },
 };

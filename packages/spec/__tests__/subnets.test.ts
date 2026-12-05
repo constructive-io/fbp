@@ -59,13 +59,13 @@ describe('building a subnet', () => {
         { name: 'price', type: 'const:number', props: [{ name: 'value', value: 100 }] },
         {
           name: 'pricing',
-          type: 'subnet',
+          type: 'core:subnet',
           nodes: [
-            { name: 'input_a', type: 'graphInput', props: [{ name: 'portName', value: 'a' }] },
+            { name: 'input_a', type: 'core:graphInput', props: [{ name: 'portName', value: 'a' }] },
             { name: 'rate', type: 'const:number', props: [{ name: 'value', value: 0.2 }] },
             { name: 'calc', type: 'math:multiply' },
             { name: 'total', type: 'math:add' },
-            { name: 'output_sum', type: 'graphOutput', props: [{ name: 'portName', value: 'sum' }] }
+            { name: 'output_sum', type: 'core:graphOutput', props: [{ name: 'portName', value: 'sum' }] }
           ],
           edges: [
             { src: { node: 'input_a', port: 'value' }, dst: { node: 'calc', port: 'a' } },
@@ -122,7 +122,7 @@ describe('promoting a parameter', () => {
   it('adds a graphProp to the subnet and points the inner prop at it', () => {
     expect(getNode(promoted, '/pricing/prop_rate')).toEqual({
       name: 'prop_rate',
-      type: 'graphProp',
+      type: 'core:graphProp',
       props: [
         { name: 'propName', value: 'rate' },
         { name: 'dataType', value: 'number' },
@@ -176,7 +176,7 @@ describe('promoting a parameter', () => {
       '/pricing/shown', 'value', { as: 'rate' }
     );
     const pricing = getNode(withSecond, '/pricing');
-    expect(pricing.nodes.filter(n => n.type === 'graphProp')).toHaveLength(1);
+    expect(pricing.nodes.filter(n => n.type === 'core:graphProp')).toHaveLength(1);
     expect(getNode(withSecond, '/pricing/shown').props).toEqual([
       { name: 'value', value: { ref: './prop_rate' } }
     ]);
@@ -290,14 +290,14 @@ describe('promoting a parameter', () => {
       expect(getNode(inline, '/checkout2').type).toBe('shop:checkout');
     });
 
-    it('a stored definition converts back to a subnet and again to the same definition', () => {
+    it('a stored definition converts back to a subnet, with nested definitions hoisted to the root table', () => {
       const identity = { context: 'web', category: 'shop', name: 'card' };
       const helper = { context: 'web', category: 'shop', name: 'helper', inputs: [] as [], outputs: [] as [], props: [] as [] };
       const graph: Graph = {
         name: 'g',
         context: 'js',
-        nodes: [{ name: 'card', type: 'subnet', context: 'web', edges: [], nodes: [
-          { name: 'prop_title', type: 'graphProp', props: [{ name: 'propName', value: 'title' }] },
+        nodes: [{ name: 'card', type: 'core:subnet', context: 'web', edges: [], nodes: [
+          { name: 'prop_title', type: 'core:graphProp', props: [{ name: 'propName', value: 'title' }] },
           { name: 'text', type: 'shop:helper', props: [{ name: 'value', value: { ref: './prop_title' } }] }
         ] }],
         edges: []
@@ -308,9 +308,9 @@ describe('promoting a parameter', () => {
       const stored: Graph = { ...defined, definitions: [{ ...card, graph: { ...card.graph, definitions: [helper] } }] };
 
       const inline = instanceToSubnet(stored, '/card');
-      // the inner context and the inner definitions are kept
+      // the inner context is kept, and the nested definition is hoisted into the one root table
       expect(getNode(inline, '/card')).toEqual(getNode(graph, '/card'));
-      expect(inline.definitions).toEqual([...stored.definitions, helper]);
+      expect(inline.definitions).toEqual([card, helper]);
       expect(subnetToDefinition(getNode(inline, '/card'), identity)).toEqual(card);
 
       // inside a subnet of another context, the subnet names its own even when it matches the root's
@@ -318,7 +318,7 @@ describe('promoting a parameter', () => {
         name: 'p',
         context: 'web',
         definitions: [card],
-        nodes: [{ name: 'data', type: 'subnet', context: 'js', edges: [], nodes: [{ name: 'card', type: 'shop:card', context: 'web' }] }],
+        nodes: [{ name: 'data', type: 'core:subnet', context: 'js', edges: [], nodes: [{ name: 'card', type: 'shop:card', context: 'web' }] }],
         edges: []
       };
       expect(getNode(instanceToSubnet(page, '/data/card'), '/data/card').context).toBe('web');
@@ -330,11 +330,11 @@ describe('promoting a parameter', () => {
         context: 'js',
         nodes: [
           { name: 'settings', type: 'const:number', props: [{ name: 'value', value: 7 }] },
-          { name: 'inner', type: 'subnet', edges: [], nodes: [
-            { name: 'prop_x', type: 'graphProp', props: [{ name: 'propName', value: 'x' }] },
+          { name: 'inner', type: 'core:subnet', edges: [], nodes: [
+            { name: 'prop_x', type: 'core:graphProp', props: [{ name: 'propName', value: 'x' }] },
             { name: 'n', type: 'const:number', props: [{ name: 'value', value: { ref: '/inner/prop_x' } }] }
           ] },
-          { name: 'leaky', type: 'subnet', edges: [], nodes: [
+          { name: 'leaky', type: 'core:subnet', edges: [], nodes: [
             { name: 'n', type: 'const:number', props: [{ name: 'value', value: { ref: '../settings.value' } }] }
           ] }
         ],
@@ -354,9 +354,9 @@ describe('parameter panel', () => {
   // A contact subnet: the stored graphProp nodes are the only source of the form.
   const contact = {
     name: 'contact',
-    type: 'subnet',
+    type: 'core:subnet',
     nodes: [
-      { name: 'prop_first', type: 'graphProp', props: [
+      { name: 'prop_first', type: 'core:graphProp', props: [
         { name: 'propName', value: 'firstName' },
         { name: 'dataType', value: 'string' },
         { name: 'label', value: 'First name' },
@@ -364,14 +364,14 @@ describe('parameter panel', () => {
         { name: 'row', value: 'name' },
         { name: 'required', value: true }
       ] },
-      { name: 'prop_last', type: 'graphProp', props: [
+      { name: 'prop_last', type: 'core:graphProp', props: [
         { name: 'propName', value: 'lastName' },
         { name: 'dataType', value: 'string' },
         { name: 'label', value: 'Last name' },
         { name: 'group', value: 'Name' },
         { name: 'row', value: 'name' }
       ] },
-      { name: 'prop_title', type: 'graphProp', props: [
+      { name: 'prop_title', type: 'core:graphProp', props: [
         { name: 'propName', value: 'title' },
         { name: 'dataType', value: 'string' },
         { name: 'default', value: 'Ms' },
@@ -379,14 +379,14 @@ describe('parameter panel', () => {
         { name: 'group', value: 'Name' },
         { name: 'order', value: 0 }
       ] },
-      { name: 'prop_age', type: 'graphProp', props: [
+      { name: 'prop_age', type: 'core:graphProp', props: [
         { name: 'propName', value: 'age' },
         { name: 'dataType', value: 'integer' },
         { name: 'default', value: 30 },
         { name: 'schema', value: { minimum: 0, maximum: 120 } },
         { name: 'group', value: 'Details' }
       ] },
-      { name: 'prop_notes', type: 'graphProp', props: [
+      { name: 'prop_notes', type: 'core:graphProp', props: [
         { name: 'propName', value: 'notes' },
         { name: 'dataType', value: 'string' }
       ] }
@@ -441,7 +441,7 @@ describe('parameter panel', () => {
   it('reads the form values: stored props over defaults, references resolved by the host', () => {
     const node = {
       name: 'contact',
-      type: 'subnet',
+      type: 'core:subnet',
       props: [
         { name: 'firstName', value: 'Ada' },
         { name: 'age', value: { ref: '../prop_age' } }

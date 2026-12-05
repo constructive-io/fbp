@@ -2,7 +2,7 @@
   "name": "@fbp/types",
   "version": "1.6.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
-  "description": "Flow-Based Programming schemas and converters in TypeScript",
+  "description": "Flow-Based Programming graph types, re-exported from @fbp/spec",
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
@@ -20,18 +20,17 @@
     "url": "https://github.com/constructive-io/fbp/issues"
   },
   "scripts": {
-    "codegen": "ts-node ./scripts/codegen.ts",
     "clean": "makage clean",
     "prepack": "npm run build",
-    "build": "makage build && makage copy graph.schema.json dist --flat",
-    "build:dev": "makage build --dev && makage copy graph.schema.json dist --flat",
-    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src scripts --ext .ts --fix",
+    "build": "makage build && makage copy ../spec/graph.schema.json dist --flat",
+    "build:dev": "makage build --dev && makage copy ../spec/graph.schema.json dist --flat",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --ext .ts --fix",
     "test": "jest --passWithNoTests",
     "test:watch": "jest --watch"
   },
   "keywords": [],
   "dependencies": {
-    "schema-typescript": "^0.14.4"
+    "@fbp/spec": "workspace:*"
   },
   "devDependencies": {
     "makage": "0.1.9"

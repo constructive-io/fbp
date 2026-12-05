@@ -8,7 +8,8 @@ import {
   netDefinitions as evalNetDefs,
 } from '@fbp/evaluator';
 import type { NodeDefinitionWithImpl } from '@fbp/evaluator';
-import type { Graph, Node } from '@fbp/types';
+import { definitionType, SUBNET } from '@fbp/spec';
+import type { Graph, Node } from '@fbp/spec';
 
 function coerceValue(value: any, valueType: string): any {
   if (value === undefined || value === null) return value;
@@ -27,8 +28,8 @@ function coerceValue(value: any, valueType: string): any {
 }
 
 const graphInputDef: NodeDefinitionWithImpl = {
-  context: 'core',
-  category: 'graph',
+  context: 'js',
+  category: 'core',
   name: 'graphInput',
   inputs: [],
   outputs: [{ name: 'value', type: 'any' }],
@@ -41,8 +42,8 @@ const graphInputDef: NodeDefinitionWithImpl = {
 };
 
 const graphOutputDef: NodeDefinitionWithImpl = {
-  context: 'core',
-  category: 'graph',
+  context: 'js',
+  category: 'core',
   name: 'graphOutput',
   inputs: [{ name: 'value', type: 'any' }],
   outputs: [{ name: 'value', type: 'any' }],
@@ -54,8 +55,8 @@ const graphOutputDef: NodeDefinitionWithImpl = {
 };
 
 const graphPropDef: NodeDefinitionWithImpl = {
-  context: 'core',
-  category: 'graph',
+  context: 'js',
+  category: 'core',
   name: 'graphProp',
   inputs: [],
   outputs: [{ name: 'value', type: 'any' }],
@@ -129,14 +130,14 @@ const weightedAddDef: NodeDefinitionWithImpl = {
     name: 'weightedAdd-internal',
     context: 'js',
     nodes: [
-      { name: 'in_a', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'a' }], meta: { x: 50, y: 50 } },
-      { name: 'in_b', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'b' }], meta: { x: 50, y: 250 } },
-      { name: 'p_wa', type: 'graphProp', props: [{ name: 'propName', type: 'string', value: 'weight_a' }], meta: { x: 50, y: 150 } },
-      { name: 'p_wb', type: 'graphProp', props: [{ name: 'propName', type: 'string', value: 'weight_b' }], meta: { x: 50, y: 350 } },
-      { name: 'mul_a', type: 'multiply', meta: { x: 300, y: 100 } },
-      { name: 'mul_b', type: 'multiply', meta: { x: 300, y: 300 } },
-      { name: 'sum', type: 'add', meta: { x: 550, y: 200 } },
-      { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 800, y: 200 } }
+      { name: 'in_a', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'a' }], meta: { x: 50, y: 50 } },
+      { name: 'in_b', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'b' }], meta: { x: 50, y: 250 } },
+      { name: 'p_wa', type: 'core:graphProp', props: [{ name: 'propName', type: 'string', value: 'weight_a' }], meta: { x: 50, y: 150 } },
+      { name: 'p_wb', type: 'core:graphProp', props: [{ name: 'propName', type: 'string', value: 'weight_b' }], meta: { x: 50, y: 350 } },
+      { name: 'mul_a', type: 'math:multiply', meta: { x: 300, y: 100 } },
+      { name: 'mul_b', type: 'math:multiply', meta: { x: 300, y: 300 } },
+      { name: 'sum', type: 'math:add', meta: { x: 550, y: 200 } },
+      { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 800, y: 200 } }
     ],
     edges: [
       { src: { node: 'in_a', port: 'value' }, dst: { node: 'mul_a', port: 'a' } },
@@ -246,10 +247,10 @@ const examples: Record<string, Graph> = {
     context: 'js',
     definitions: allDefinitions,
     nodes: [
-      { name: 'num1', type: 'number', props: [{ name: 'value', type: 'number', value: 5 }], meta: { x: 100, y: 100 } },
-      { name: 'num2', type: 'number', props: [{ name: 'value', type: 'number', value: 3 }], meta: { x: 100, y: 250 } },
-      { name: 'add', type: 'add', meta: { x: 350, y: 150 } },
-      { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 550, y: 150 } }
+      { name: 'num1', type: 'const:number', props: [{ name: 'value', type: 'number', value: 5 }], meta: { x: 100, y: 100 } },
+      { name: 'num2', type: 'const:number', props: [{ name: 'value', type: 'number', value: 3 }], meta: { x: 100, y: 250 } },
+      { name: 'add', type: 'math:add', meta: { x: 350, y: 150 } },
+      { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 550, y: 150 } }
     ],
     edges: [
       { src: { node: 'num1', port: 'value' }, dst: { node: 'add', port: 'a' } },
@@ -262,12 +263,12 @@ const examples: Record<string, Graph> = {
     context: 'js',
     definitions: allDefinitions,
     nodes: [
-      { name: 'num1', type: 'number', props: [{ name: 'value', type: 'number', value: 2 }], meta: { x: 100, y: 100 } },
-      { name: 'num2', type: 'number', props: [{ name: 'value', type: 'number', value: 3 }], meta: { x: 100, y: 250 } },
-      { name: 'num3', type: 'number', props: [{ name: 'value', type: 'number', value: 4 }], meta: { x: 100, y: 400 } },
-      { name: 'add', type: 'add', meta: { x: 350, y: 150 } },
-      { name: 'multiply', type: 'multiply', meta: { x: 600, y: 200 } },
-      { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 850, y: 200 } }
+      { name: 'num1', type: 'const:number', props: [{ name: 'value', type: 'number', value: 2 }], meta: { x: 100, y: 100 } },
+      { name: 'num2', type: 'const:number', props: [{ name: 'value', type: 'number', value: 3 }], meta: { x: 100, y: 250 } },
+      { name: 'num3', type: 'const:number', props: [{ name: 'value', type: 'number', value: 4 }], meta: { x: 100, y: 400 } },
+      { name: 'add', type: 'math:add', meta: { x: 350, y: 150 } },
+      { name: 'multiply', type: 'math:multiply', meta: { x: 600, y: 200 } },
+      { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 850, y: 200 } }
     ],
     edges: [
       { src: { node: 'num1', port: 'value' }, dst: { node: 'add', port: 'a' } },
@@ -284,14 +285,14 @@ const examples: Record<string, Graph> = {
     nodes: [
       { 
         name: 'page', 
-        type: 'Page', 
+        type: 'layout:Page', 
         props: [
           { name: 'key', type: 'string', value: 'home' },
           { name: 'className', type: 'string', value: 'min-h-screen' }
         ],
         meta: { x: 300, y: 150 }
       },
-      { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 550, y: 150 } }
+      { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 550, y: 150 } }
     ],
     edges: [
       { src: { node: 'page', port: 'element' }, dst: { node: 'output_result', port: 'value' } }
@@ -304,7 +305,7 @@ const examples: Record<string, Graph> = {
     nodes: [
       { 
         name: 'form', 
-        type: 'Form', 
+        type: 'form:Form', 
         props: [
           { name: 'key', type: 'string', value: 'myForm' },
           { name: 'className', type: 'string', value: 'flex gap-4' }
@@ -313,7 +314,7 @@ const examples: Record<string, Graph> = {
       },
       { 
         name: 'emailInput', 
-        type: 'Input', 
+        type: 'form:Input', 
         props: [
           { name: 'key', type: 'string', value: 'email' },
           { name: 'name', type: 'string', value: 'email' },
@@ -324,7 +325,7 @@ const examples: Record<string, Graph> = {
       },
       { 
         name: 'submitButton', 
-        type: 'Button', 
+        type: 'form:Button', 
         props: [
           { name: 'key', type: 'string', value: 'submit' },
           { name: 'type', type: 'string', value: 'submit' },
@@ -332,7 +333,7 @@ const examples: Record<string, Graph> = {
         ],
         meta: { x: 100, y: 300 }
       },
-      { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 750, y: 200 } }
+      { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 750, y: 200 } }
     ],
     edges: [
       { src: { node: 'emailInput', port: 'element' }, dst: { node: 'form', port: 'children' } },
@@ -347,7 +348,7 @@ const examples: Record<string, Graph> = {
     nodes: [
       { 
         name: 'page', 
-        type: 'Page', 
+        type: 'layout:Page', 
         props: [
           { name: 'key', type: 'string', value: 'home' },
           { name: 'className', type: 'string', value: 'min-h-screen' }
@@ -356,7 +357,7 @@ const examples: Record<string, Graph> = {
       },
       { 
         name: 'form', 
-        type: 'Form', 
+        type: 'form:Form', 
         props: [
           { name: 'key', type: 'string', value: 'newsletterForm' },
           { name: 'className', type: 'string', value: 'mt-10 flex gap-x-4' }
@@ -365,7 +366,7 @@ const examples: Record<string, Graph> = {
       },
       { 
         name: 'emailInput', 
-        type: 'Input', 
+        type: 'form:Input', 
         props: [
           { name: 'key', type: 'string', value: 'email' },
           { name: 'name', type: 'string', value: 'email' },
@@ -376,7 +377,7 @@ const examples: Record<string, Graph> = {
       },
       { 
         name: 'submitButton', 
-        type: 'Button', 
+        type: 'form:Button', 
         props: [
           { name: 'key', type: 'string', value: 'submit' },
           { name: 'type', type: 'string', value: 'submit' },
@@ -384,7 +385,7 @@ const examples: Record<string, Graph> = {
         ],
         meta: { x: 100, y: 300 }
       },
-      { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 950, y: 200 } }
+      { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 950, y: 200 } }
     ],
     edges: [
       { src: { node: 'emailInput', port: 'element' }, dst: { node: 'form', port: 'children' } },
@@ -398,21 +399,19 @@ const examples: Record<string, Graph> = {
     context: 'js',
     definitions: allDefinitions,
     nodes: [
-      { name: 'input1', type: 'number', props: [{ name: 'value', type: 'number', value: 10 }], meta: { x: 100, y: 150 } },
-      { name: 'input2', type: 'number', props: [{ name: 'value', type: 'number', value: 5 }], meta: { x: 100, y: 350 } },
+      { name: 'input1', type: 'const:number', props: [{ name: 'value', type: 'number', value: 10 }], meta: { x: 100, y: 150 } },
+      { name: 'input2', type: 'const:number', props: [{ name: 'value', type: 'number', value: 5 }], meta: { x: 100, y: 350 } },
       { 
         name: 'mathSubnet', 
-        type: 'subnet',
-        inputs: [{ name: 'a', type: 'number' }, { name: 'b', type: 'number' }],
-        outputs: [{ name: 'result', type: 'number' }],
+        type: 'core:subnet',
         meta: { x: 350, y: 200 },
         nodes: [
-          { name: 'input_a', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'a' }], meta: { x: 50, y: 100 } },
-          { name: 'input_b', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'b' }], meta: { x: 50, y: 250 } },
-          { name: 'add', type: 'add', meta: { x: 250, y: 150 } },
-          { name: 'double', type: 'multiply', meta: { x: 450, y: 150 } },
-          { name: 'two', type: 'number', props: [{ name: 'value', type: 'number', value: 2 }], meta: { x: 250, y: 300 } },
-          { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 650, y: 150 } }
+          { name: 'input_a', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'a' }], meta: { x: 50, y: 100 } },
+          { name: 'input_b', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'b' }], meta: { x: 50, y: 250 } },
+          { name: 'add', type: 'math:add', meta: { x: 250, y: 150 } },
+          { name: 'double', type: 'math:multiply', meta: { x: 450, y: 150 } },
+          { name: 'two', type: 'const:number', props: [{ name: 'value', type: 'number', value: 2 }], meta: { x: 250, y: 300 } },
+          { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 650, y: 150 } }
         ],
         edges: [
           { src: { node: 'input_a', port: 'value' }, dst: { node: 'add', port: 'a' } },
@@ -422,7 +421,7 @@ const examples: Record<string, Graph> = {
           { src: { node: 'double', port: 'product' }, dst: { node: 'output_result', port: 'value' } }
         ]
       },
-      { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 600, y: 200 } }
+      { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 600, y: 200 } }
     ],
     edges: [
       { src: { node: 'input1', port: 'value' }, dst: { node: 'mathSubnet', port: 'a' } },
@@ -438,7 +437,7 @@ const examples: Record<string, Graph> = {
       // Input nodes for credentials (property-based naming)
       { 
         name: 'input_email', 
-        type: 'graphInput',
+        type: 'core:graphInput',
         props: [
           { name: 'portName', type: 'string', value: 'email' },
           { name: 'valueType', type: 'string', value: 'string' },
@@ -448,7 +447,7 @@ const examples: Record<string, Graph> = {
       },
       { 
         name: 'input_password', 
-        type: 'graphInput',
+        type: 'core:graphInput',
         props: [
           { name: 'portName', type: 'string', value: 'password' },
           { name: 'valueType', type: 'string', value: 'string' },
@@ -458,7 +457,7 @@ const examples: Record<string, Graph> = {
       },
       { 
         name: 'input_rememberMe', 
-        type: 'graphInput',
+        type: 'core:graphInput',
         props: [
           { name: 'portName', type: 'string', value: 'rememberMe' },
           { name: 'valueType', type: 'string', value: 'boolean' },
@@ -469,13 +468,13 @@ const examples: Record<string, Graph> = {
       // Build variables object
       {
         name: 'buildVariables',
-        type: 'object',
+        type: 'json:object',
         meta: { x: 300, y: 100 }
       },
       // GraphQL request node
       {
         name: 'loginRequest',
-        type: 'request',
+        type: 'graphql:request',
         props: [
           { name: 'endpoint', type: 'string', value: 'https://api.example.com/graphql' },
           { 
@@ -498,33 +497,33 @@ const examples: Record<string, Graph> = {
       // Extract properties from response
       {
         name: 'selectAccessToken',
-        type: 'select',
+        type: 'json:select',
         props: [{ name: 'path', type: 'string', value: 'login.apiToken.accessToken' }],
         meta: { x: 800, y: 50 }
       },
       {
         name: 'selectExpiresAt',
-        type: 'select',
+        type: 'json:select',
         props: [{ name: 'path', type: 'string', value: 'login.apiToken.accessTokenExpiresAt' }],
         meta: { x: 800, y: 150 }
       },
       {
         name: 'selectUserId',
-        type: 'select',
+        type: 'json:select',
         props: [{ name: 'path', type: 'string', value: 'login.apiToken.userId' }],
         meta: { x: 800, y: 250 }
       },
       {
         name: 'selectTokenId',
-        type: 'select',
+        type: 'json:select',
         props: [{ name: 'path', type: 'string', value: 'login.apiToken.id' }],
         meta: { x: 800, y: 350 }
       },
       // Output nodes (property-based naming)
-      { name: 'output_accessToken', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'accessToken' }], meta: { x: 1050, y: 50 } },
-      { name: 'output_expiresAt', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'expiresAt' }], meta: { x: 1050, y: 150 } },
-      { name: 'output_userId', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'userId' }], meta: { x: 1050, y: 250 } },
-      { name: 'output_tokenId', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'tokenId' }], meta: { x: 1050, y: 350 } }
+      { name: 'output_accessToken', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'accessToken' }], meta: { x: 1050, y: 50 } },
+      { name: 'output_expiresAt', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'expiresAt' }], meta: { x: 1050, y: 150 } },
+      { name: 'output_userId', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'userId' }], meta: { x: 1050, y: 250 } },
+      { name: 'output_tokenId', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'tokenId' }], meta: { x: 1050, y: 350 } }
     ],
     edges: [
       // Connect inputs to variables builder
@@ -553,18 +552,18 @@ const examples: Record<string, Graph> = {
       weightedAddDef,
     ],
     nodes: [
-      { name: 'num_a', type: 'number', props: [{ name: 'value', type: 'number', value: 5 }], meta: { x: 100, y: 100 } },
-      { name: 'num_b', type: 'number', props: [{ name: 'value', type: 'number', value: 3 }], meta: { x: 100, y: 250 } },
+      { name: 'num_a', type: 'const:number', props: [{ name: 'value', type: 'number', value: 5 }], meta: { x: 100, y: 100 } },
+      { name: 'num_b', type: 'const:number', props: [{ name: 'value', type: 'number', value: 3 }], meta: { x: 100, y: 250 } },
       { 
         name: 'weighted', 
-        type: 'weightedAdd',
+        type: 'math:weightedAdd',
         props: [
           { name: 'weight_a', type: 'number', value: 0.7 },
           { name: 'weight_b', type: 'number', value: 0.3 }
         ],
         meta: { x: 350, y: 150 }
       },
-      { name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 600, y: 150 } }
+      { name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }], meta: { x: 600, y: 150 } }
     ],
     edges: [
       { src: { node: 'num_a', port: 'value' }, dst: { node: 'weighted', port: 'a' } },
@@ -619,13 +618,11 @@ function buildWorkspaceGraph(definitions: NodeDefinitionWithImpl[], graphs: Reco
     for (const def of defs) {
       const defNode: Node = {
         name: def.name,
-        type: def.name,
+        type: def.graph ? SUBNET : definitionType(def),
         props: [
           { name: 'category', type: 'string', value: def.category || '' },
           ...(def.description ? [{ name: 'description', type: 'string', value: def.description }] : []),
         ],
-        inputs: def.inputs,
-        outputs: def.outputs,
         meta: { x: defX, y: defY },
       };
       // If digital asset, include the internal graph nodes/edges so user can dive in
@@ -644,7 +641,7 @@ function buildWorkspaceGraph(definitions: NodeDefinitionWithImpl[], graphs: Reco
     for (const { name: graphName, graph } of ctxGraphs) {
       graphNodes.push({
         name: graphName,
-        type: graphName,
+        type: SUBNET,
         nodes: graph.nodes,
         edges: graph.edges,
         meta: { x: 150, y: graphY },
@@ -657,7 +654,7 @@ function buildWorkspaceGraph(definitions: NodeDefinitionWithImpl[], graphs: Reco
     if (defNodes.length > 0) {
       contextChildren.push({
         name: 'definitions',
-        type: 'definitions',
+        type: SUBNET,
         nodes: defNodes,
         edges: [],
         meta: { x: 150, y: 100 },
@@ -666,7 +663,7 @@ function buildWorkspaceGraph(definitions: NodeDefinitionWithImpl[], graphs: Reco
     if (graphNodes.length > 0) {
       contextChildren.push({
         name: 'graphs',
-        type: 'graphs',
+        type: SUBNET,
         nodes: graphNodes,
         edges: [],
         meta: { x: 450, y: 100 },
@@ -675,7 +672,7 @@ function buildWorkspaceGraph(definitions: NodeDefinitionWithImpl[], graphs: Reco
 
     rootNodes.push({
       name: contextName,
-      type: contextName,
+      type: SUBNET,
       nodes: contextChildren,
       edges: [],
       meta: { x: rootX, y: 150 },
@@ -750,7 +747,7 @@ export default function Home() {
           key={jumpPath}
           initialCwd={jumpPath}
           graph={graph}
-          definitions={graph.definitions as NodeDefinitionWithImpl[]}
+          definitions={allDefinitions}
           evaluateFn={evaluate}
         />
       </div>

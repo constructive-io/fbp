@@ -1,11 +1,49 @@
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 import { mathDefinitions } from '../__fixtures__/math-definitions';
 import {uiDefinitions } from '../__fixtures__/ui-definitions';
 import { evaluate } from '../src/evaluate';
 
 describe('evaluate', () => {
+  describe('types are checked before anything runs', () => {
+    const run = (graph: Graph, definitions = mathDefinitions) =>
+      evaluate(graph, { definitions, outputNode: 'n', outputPort: 'value' });
+    const one = { name: 'n', type: 'const:number', props: [{ name: 'value', value: 1 }] };
+
+    it('refuses a bare type, an unknown type and a duplicate definition', async () => {
+      await expect(run({ context: 'js', nodes: [one, { name: 'old', type: 'subnet', nodes: [], edges: [] }], edges: [] }))
+        .rejects.toThrow('not "category:name"');
+      // the unknown node is not on the path to the output, and still stops the run
+      await expect(run({ context: 'js', nodes: [one, { name: 'stray', type: 'math:nope' }], edges: [] }))
+        .rejects.toThrow('no definition "js:math:nope" exists');
+      // a definition is found in the node's own context only
+      await expect(run({ context: 'web', nodes: [one], edges: [] }))
+        .rejects.toThrow('no definition "web:const:number" exists');
+      await expect(run({ context: 'js', nodes: [one], edges: [] }, [...mathDefinitions, mathDefinitions[0]]))
+        .rejects.toThrow('Duplicate definition');
+      await expect(run({ context: 'js', nodes: [one], edges: [] })).resolves.toBe(1);
+    });
+  });
+
   describe('math operations', () => {
+    it('divides a by b into quotient, and refuses to divide by zero', async () => {
+      const graph = (b: number): Graph => ({
+        context: 'js',
+        nodes: [
+          { name: 'a', type: 'const:number', props: [{ name: 'value', value: 12 }] },
+          { name: 'b', type: 'const:number', props: [{ name: 'value', value: b }] },
+          { name: 'div', type: 'math:divide' }
+        ],
+        edges: [
+          { src: { node: 'a', port: 'value' }, dst: { node: 'div', port: 'a' } },
+          { src: { node: 'b', port: 'value' }, dst: { node: 'div', port: 'b' } }
+        ]
+      });
+      const run = (b: number) => evaluate(graph(b), { definitions: mathDefinitions, outputNode: 'div', outputPort: 'quotient' });
+      expect(await run(4)).toBe(3);
+      await expect(run(0)).rejects.toThrow('math:divide cannot divide by zero');
+    });
+
     it('should evaluate a simple add graph', async () => {
       const graph: Graph = {
         name: 'simple-add',
@@ -454,10 +492,8 @@ describe('evaluate', () => {
           // Subnet node containing the form section
           { 
             name: 'formSection', 
-            type: 'subnet',
+            type: 'core:subnet',
             
-            inputs: [],
-            outputs: [{ name: 'element', type: 'Element' }],
             nodes: [
               { 
                 name: 'form', 
@@ -489,7 +525,7 @@ describe('evaluate', () => {
               // Output boundary node - connects form output to subnet output
               { 
                 name: 'output_element', 
-                type: 'graphOutput', 
+                type: 'core:graphOutput', 
                 props: [{ name: 'portName', type: 'string', value: 'element' }]
               }
             ],
@@ -542,15 +578,13 @@ describe('evaluate', () => {
           // Subnet that wraps content in a form
           { 
             name: 'formWrapper', 
-            type: 'subnet',
+            type: 'core:subnet',
             
-            inputs: [{ name: 'content', type: 'Element' }],
-            outputs: [{ name: 'element', type: 'Element' }],
             nodes: [
               // Input boundary node (property-based naming)
               { 
                 name: 'input_content', 
-                type: 'graphInput', 
+                type: 'core:graphInput', 
                 props: [{ name: 'portName', type: 'string', value: 'content' }]
               },
               { 
@@ -564,7 +598,7 @@ describe('evaluate', () => {
               // Output boundary node (property-based naming)
               { 
                 name: 'output_element', 
-                type: 'graphOutput', 
+                type: 'core:graphOutput', 
                 props: [{ name: 'portName', type: 'string', value: 'element' }]
               }
             ],
@@ -618,7 +652,7 @@ describe('evaluate', () => {
         nodes: [
           { 
             name: 'input_value', 
-            type: 'graphInput', 
+            type: 'core:graphInput', 
             props: [
               { name: 'portName', type: 'string', value: 'value' },
               { name: 'default', type: 'number', value: 42 }
@@ -626,7 +660,7 @@ describe('evaluate', () => {
           },
           { 
             name: 'output_result', 
-            type: 'graphOutput', 
+            type: 'core:graphOutput', 
             props: [{ name: 'portName', type: 'string', value: 'result' }]
           }
         ],
@@ -651,7 +685,7 @@ describe('evaluate', () => {
         nodes: [
           { 
             name: 'input_value', 
-            type: 'graphInput', 
+            type: 'core:graphInput', 
             props: [
               { name: 'portName', type: 'string', value: 'value' },
               { name: 'default', type: 'number', value: 42 }
@@ -659,7 +693,7 @@ describe('evaluate', () => {
           },
           { 
             name: 'output_result', 
-            type: 'graphOutput', 
+            type: 'core:graphOutput', 
             props: [{ name: 'portName', type: 'string', value: 'result' }]
           }
         ],

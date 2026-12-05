@@ -1,6 +1,6 @@
 import React from 'react';
 import { GraphEditor } from '@fbp/graph-editor';
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 export const graph: Graph = {
   name: 'demo',
@@ -36,10 +36,10 @@ export const graph: Graph = {
     },
   ],
   nodes: [
-    { name: 'num1', type: 'number', meta: { x: 100, y: 100 } },
-    { name: 'num2', type: 'number', meta: { x: 100, y: 250 } },
-    { name: 'add1', type: 'add', meta: { x: 350, y: 150 } },
-    { name: 'mult1', type: 'multiply', meta: { x: 600, y: 150 } },
+    { name: 'num1', type: 'const:number', meta: { x: 100, y: 100 } },
+    { name: 'num2', type: 'const:number', meta: { x: 100, y: 250 } },
+    { name: 'add1', type: 'math:add', meta: { x: 350, y: 150 } },
+    { name: 'mult1', type: 'math:multiply', meta: { x: 600, y: 150 } },
   ],
   edges: [
     { src: { node: 'num1', port: 'value' }, dst: { node: 'add1', port: 'a' } },
