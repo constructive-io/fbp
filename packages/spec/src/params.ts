@@ -135,7 +135,7 @@ export function paramValues(
   for (const def of defs) {
     const stored = node.props?.find(p => p.name === def.name)?.value;
     const value = !resolve
-      ? stored ?? storedValue(def.default)
+      ? stored === undefined ? storedValue(def.default) : stored
       : stored === undefined ? def.default : isRef(stored) ? resolve(stored) : plainValue(stored);
     if (value !== undefined) values[def.name] = value;
   }

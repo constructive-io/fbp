@@ -74,6 +74,7 @@ describe('literal values', () => {
     expect(shown).toEqual({ literal: { ref: './body' } });
     const cleared = setParam(graph, '/fragment', def, undefined);
     expect(setParam(cleared, '/fragment', def, shown)).toEqual(graph);
+    expect(paramValues({ props: [{ name: 'props', value: null }] }, [{ ...def, default: {} }])).toEqual({ props: null });
     // A default that is shaped like a reference is shown escaped, and saving it stores nothing.
     const defaulted = { ...def, default: { ref: 'body' } };
     expect(paramValues(cleared.nodes[1], [defaulted])).toEqual({ props: { literal: { ref: 'body' } } });
