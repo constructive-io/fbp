@@ -48,31 +48,88 @@ interface Scope {
 /**
  * A `{ ref }` to a sibling node's value is a dependency, like an edge.
  * `scopePath` is where `nodes` live, so absolute references are recognised too.
+ *
+ * A reference held anywhere inside an inline subnet is a dependency of that subnet: to produce
+ * its outputs the subnet reads what its inner nodes refer to. So an inner node that refers to
+ * the subnet enclosing it, or to a sibling fed by that subnet, is a cycle like any other.
  */
-export function refEdges(nodes: Node[], scopePath: string[] = []): Edge[] {
+export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wiring): Edge[] {
   const names = new Set(nodes.map(n => n.name));
   const scope = joinPath(scopePath);
   const edges: Edge[] = [];
-  for (const node of nodes) {
-    for (const prop of node.props ?? []) {
-      if (!isRef(prop.value)) continue;
-      let target;
-      try {
-        target = resolveRef(scope, prop.value.ref);
-      } catch {
-        continue;
-      }
-      const segments = parsePath(target.path);
+  const find = (segments: string[]): Node | undefined => {
+    if (segments.length <= scopePath.length || scopePath.some((part, i) => segments[i] !== part)) return undefined;
+    let level = nodes;
+    let found: Node | undefined;
+    for (const part of segments.slice(scopePath.length)) {
+      found = level.find(n => n.name === part);
+      if (!found) return undefined;
+      level = found.nodes ?? [];
+    }
+    return found;
+  };
+  // The siblings a reference reads. A `.prop` reference reads whatever that prop refers to, wired or not.
+  const follow = (value: any, from: string[], seen: string[]): string[] => {
+    if (!isRef(value)) return [];
+    let target;
+    try {
+      target = resolveRef(joinPath(from), value.ref);
+    } catch {
+      return [];
+    }
+    const segments = parsePath(target.path);
+    const owner = segments.slice(0, -1);
+    if (target.prop === undefined) {
       const sibling = segments[segments.length - 1];
+      return sibling !== undefined && names.has(sibling) && joinPath(owner) === scope ? [sibling] : [];
+    }
+    const key = `${target.path}.${target.prop}`;
+    if (seen.includes(key)) return [];
+    return follow(find(segments)?.props?.find(p => p.name === target.prop)?.value, owner, [...seen, key]);
+  };
+  const collect = (holder: Node, holderScope: string[], dependent: string, wires: Edge[], context: string) => {
+    for (const prop of holder.props ?? []) {
+      if (!isRef(prop.value)) continue;
+      // A typed value on an input that is wired is never read, unless the type also declares a prop of that name.
       if (
-        target.prop === undefined && sibling !== undefined && names.has(sibling) &&
-        joinPath(segments.slice(0, -1)) === scope
-      ) {
-        edges.push({ src: { node: sibling, port: 'value' }, dst: { node: node.name, port: prop.name } });
+        wiring && holder.type !== SUBNET &&
+        wires.some(wire => wire.dst.node === holder.name && wire.dst.port === prop.name) &&
+        !wiring.declaresProp(holder.context || context, holder.type, prop.name)
+      ) continue;
+      for (const sibling of follow(prop.value, holderScope, [])) {
+        edges.push({ src: { node: sibling, port: 'value' }, dst: { node: dependent, port: prop.name } });
       }
     }
-  }
+    if (holder.type !== SUBNET) return;
+    for (const child of holder.nodes ?? []) {
+      collect(child, [...holderScope, holder.name], dependent, holder.edges ?? [], holder.context || context);
+    }
+  };
+  for (const node of nodes) collect(node, scopePath, node.name, wiring?.edges ?? [], wiring?.context ?? '');
   return edges;
+}
+
+/** What `refEdges` needs to tell a typed value that a wire overrides from one that is read. */
+export interface Wiring {
+  /** The edges and context of the scope the nodes live in. */
+  edges: Edge[];
+  context: string;
+  /** Whether the type declares a prop of this name; unknown types should answer `true`. */
+  declaresProp(context: string, type: string, prop: string): boolean;
+}
+
+/** `Wiring` for a scope, answered from its definitions. */
+export function wiringOf(
+  edges: Edge[], context: string, definitions: Map<string, { props?: { name: string }[] }>
+): Wiring {
+  return {
+    edges,
+    context,
+    declaresProp: (ctx, type, prop) => {
+      const definition = definitions.get(typeKey(ctx, type));
+      return !definition || (definition.props ?? []).some(def => def.name === prop);
+    }
+  };
 }
 
 /**
@@ -92,7 +149,15 @@ function openGraph(
 
   // Reject cycles up front, as the validator and the SQL gate do: pulling
   // through a loop would otherwise recurse until the stack overflows.
-  const cycle = findCycle(graph.nodes.map(n => n.name), [...graph.edges, ...refEdges(graph.nodes, scopePath)]);
+  const defMap = new Map<string, NodeDefinitionWithImpl>();
+  for (const def of definitions) {
+    defMap.set(definitionKey(def), def);
+  }
+
+  const cycle = findCycle(
+    graph.nodes.map(n => n.name),
+    [...graph.edges, ...refEdges(graph.nodes, scopePath, wiringOf(graph.edges, graph.context || '', defMap))]
+  );
   if (cycle) {
     throw new Error(`Graph "${graph.name}" contains a cycle: ${formatCycle(cycle)}`);
   }
@@ -101,11 +166,6 @@ function openGraph(
   const nodeMap = new Map<string, Node>();
   for (const node of graph.nodes) {
     nodeMap.set(node.name, node);
-  }
-
-  const defMap = new Map<string, NodeDefinitionWithImpl>();
-  for (const def of definitions) {
-    defMap.set(definitionKey(def), def);
   }
 
   // Graph-level context used as default for node lookups
