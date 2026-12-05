@@ -7,65 +7,11 @@
  * Path format: "/" for root, "/nodeName" for root-level node, "/parent/child" for nested
  */
 
+import { getParentPath, isRootPath, joinPath, parsePath } from './path';
+import { movedPath, rewriteRefs } from './refs';
 import type { Edge, Graph, Node, PortRef,PropValue } from './types';
 
-// =============================================================================
-// PATH UTILITIES
-// =============================================================================
-
-/**
- * Parse a path string into segments.
- * "/" -> []
- * "/foo" -> ["foo"]
- * "/foo/bar" -> ["foo", "bar"]
- */
-export function parsePath(path: string): string[] {
-  if (path === '/' || path === '') return [];
-  const normalized = path.startsWith('/') ? path.slice(1) : path;
-  return normalized.split('/').filter(Boolean);
-}
-
-/**
- * Join path segments into a path string.
- * [] -> "/"
- * ["foo"] -> "/foo"
- * ["foo", "bar"] -> "/foo/bar"
- */
-export function joinPath(segments: string[]): string {
-  if (segments.length === 0) return '/';
-  return '/' + segments.join('/');
-}
-
-/**
- * Get the parent path.
- * "/" -> "/"
- * "/foo" -> "/"
- * "/foo/bar" -> "/foo"
- */
-export function getParentPath(path: string): string {
-  const segments = parsePath(path);
-  if (segments.length === 0) return '/';
-  return joinPath(segments.slice(0, -1));
-}
-
-/**
- * Get the node name from a path.
- * "/" -> null
- * "/foo" -> "foo"
- * "/foo/bar" -> "bar"
- */
-export function getNodeName(path: string): string | null {
-  const segments = parsePath(path);
-  if (segments.length === 0) return null;
-  return segments[segments.length - 1];
-}
-
-/**
- * Check if a path is the root.
- */
-export function isRootPath(path: string): boolean {
-  return path === '/' || path === '';
-}
+export * from './path';
 
 // =============================================================================
 // NODE ACCESS
@@ -134,7 +80,7 @@ export function getEdges(graph: Graph, path: string): Edge[] {
  * @param node - The node to insert
  * @returns New graph with the node inserted
  */
-export function insertNode(graph: Graph, scopePath: string, node: Node): Graph {
+export function insertNode<G extends Graph>(graph: G, scopePath: string, node: Node): G {
   if (isRootPath(scopePath)) {
     return {
       ...graph,
@@ -156,7 +102,7 @@ export function insertNode(graph: Graph, scopePath: string, node: Node): Graph {
  * @param nodePath - The path to the node to remove
  * @returns New graph with the node removed
  */
-export function removeNode(graph: Graph, nodePath: string): Graph {
+export function removeNode<G extends Graph>(graph: G, nodePath: string): G {
   const segments = parsePath(nodePath);
   if (segments.length === 0) return graph;
   
@@ -187,12 +133,13 @@ export function removeNode(graph: Graph, nodePath: string): Graph {
  * @param newName - The new name for the node
  * @returns New graph with the node renamed
  */
-export function renameNode(graph: Graph, nodePath: string, newName: string): Graph {
+export function renameNode<G extends Graph>(graph: G, nodePath: string, newName: string): G {
   const segments = parsePath(nodePath);
   if (segments.length === 0) return graph;
   
   const oldName = segments[segments.length - 1];
   const scopePath = getParentPath(nodePath);
+  graph = rewriteRefs(graph, movedPath(joinPath(segments), joinPath([...segments.slice(0, -1), newName])));
   
   const updateEdgeRefs = (edges: Edge[]): Edge[] =>
     edges.map(e => ({
@@ -217,16 +164,21 @@ export function renameNode(graph: Graph, nodePath: string, newName: string): Gra
 }
 
 /**
- * Move a node to a different scope.
+ * Move a node to a different scope. Prop references to and from it are rewritten.
  * 
  * @param graph - The graph to modify
  * @param fromPath - Current path of the node
  * @param toScopePath - Destination scope path
  * @returns New graph with the node moved
  */
-export function moveNode(graph: Graph, fromPath: string, toScopePath: string): Graph {
+export function moveNode<G extends Graph>(graph: G, fromPath: string, toScopePath: string): G {
+  if (!getNode(graph, fromPath)) return graph;
+  const from = parsePath(fromPath);
+  graph = rewriteRefs(
+    graph,
+    movedPath(joinPath(from), joinPath([...parsePath(toScopePath), from[from.length - 1]]))
+  );
   const node = getNode(graph, fromPath);
-  if (!node) return graph;
   
   // Remove from old location
   let newGraph = removeNode(graph, fromPath);
@@ -380,13 +332,13 @@ export function setPosition(graph: Graph, nodePath: string, x: number, y: number
 
 /**
  * Update a node at a path using an updater function.
- * Internal helper for immutable updates.
+ * Returns the graph with only that node replaced.
  */
-function updateNodeAtPath(
-  graph: Graph,
+export function updateNodeAtPath<G extends Graph>(
+  graph: G,
   path: string,
   updater: (node: Node) => Node
-): Graph {
+): G {
   const segments = parsePath(path);
   if (segments.length === 0) return graph;
   

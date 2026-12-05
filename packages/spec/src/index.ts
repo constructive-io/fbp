@@ -26,3 +26,12 @@ export * from './renderer';
 
 // Spec API (for manipulation)
 export * from './api';
+
+// References between props ({ ref: './node' })
+export * from './refs';
+
+// Subnets and promoted parameters
+export * from './subnet';
+
+// Parameter panels (form schema, layout, values)
+export * from './params';

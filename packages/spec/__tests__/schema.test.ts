@@ -53,6 +53,46 @@ describe('graph.schema.json', () => {
     };
     expect(validate(graph)).toBe(true);
   });
+
+  it('accepts a subnet whose inner prop refers to a promoted parameter', () => {
+    const graph: Graph = {
+      nodes: [
+        {
+          name: 'pricing',
+          type: 'subnet',
+          props: [{ name: 'rate', value: 0.5 }],
+          nodes: [
+            {
+              name: 'prop_rate',
+              type: 'graphProp',
+              props: [
+                { name: 'propName', value: 'rate' },
+                { name: 'dataType', value: 'number' },
+                { name: 'default', value: 0.2 }
+              ]
+            },
+            { name: 'rate', type: 'const:number', props: [{ name: 'value', value: { ref: './prop_rate' } }] }
+          ],
+          edges: []
+        }
+      ],
+      edges: [],
+      definitions: [
+        {
+          context: 'acme',
+          name: 'fixture',
+          category: 'acme',
+          props: [{ name: 'first', type: 'string', label: 'First name', group: 'Name', row: 'name', order: 1 }]
+        }
+      ]
+    };
+    expect(validate(graph)).toBe(true);
+  });
+
+  it('no longer accepts the boolean ref flag on a prop', () => {
+    const graph = { nodes: [{ name: 'a', type: 't', props: [{ name: 'p', value: '/b', ref: true }] }], edges: [] as never[] };
+    expect(validate(graph)).toBe(false);
+  });
 });
 
 describe('src/types.ts', () => {

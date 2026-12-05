@@ -82,7 +82,7 @@ const newGraph = insertNode(graph, '/subnet1', {
 // Remove a node and connected edges
 const newGraph = removeNode(graph, '/add1');
 
-// Rename a node (updates edge references)
+// Rename a node (updates edges and prop references)
 const newGraph = renameNode(graph, '/add1', 'adder');
 
 // Move a node to a different scope
@@ -149,6 +149,38 @@ import { setMeta, setPosition } from '@fbp/spec';
 const newGraph = setMeta(graph, '/add1', { description: 'Adds two numbers' });
 const newGraph = setPosition(graph, '/add1', 100, 200);
 ```
+
+### Subnets and Promoted Parameters
+
+A subnet is a node with child `nodes`; its ports and parameters are derived from the boundary nodes inside it, never stored on it. A promoted parameter is a `graphProp` (`propName`, `dataType`, `default`, `options`, `schema`, `required`, and the form metadata `label`, `description`, `group`, `order`, `row`). An inner node takes it with `{ ref: './prop_rate' }`; the value set from outside is a prop on the subnet node, stored only when it differs from the default.
+
+```typescript
+import {
+  createSubnet, promoteParam, unpromoteParam, derivePorts, derivePropDefinitions,
+  deriveInterface, subnetToDefinition, paramsSchema, paramsLayout, paramValues, setParam
+} from '@fbp/spec';
+
+// Collapse nodes into a subnet; wires crossing the selection become ports
+graph = createSubnet(graph, '/', 'pricing', ['rate', 'calc', 'total']);
+
+// Promote an inner prop to the subnet (again on the subnet's prop to go one level up)
+graph = promoteParam(graph, '/pricing/rate', 'value', { definition, as: 'rate', label: 'Tax rate' });
+
+const subnet = getNode(graph, '/pricing');
+derivePorts(subnet);                       // { inputs, outputs }
+const defs = derivePropDefinitions(subnet); // PropDef[] in panel order
+
+// Parameter panel: data schema (JSON Schema + x-ui hints) and UI schema (sections of rows)
+paramsSchema(defs);
+paramsLayout(defs);                        // { sections: [{ title?, rows: string[][] }] }
+paramValues(subnet, defs);                 // stored props over defaults
+graph = setParam(graph, '/pricing', defs[0], 0.5); // validated; defaults are not stored
+
+graph = unpromoteParam(graph, '/pricing', 'rate');
+subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' }); // digital asset
+```
+
+References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are absolute or relative to the holder's scope (`./sibling`, `../outer`), with an optional `.prop` suffix. `renameNode` and `moveNode` rewrite the references pointing at the node they change. The evaluator resolves references and passes a subnet's props to its `graphProp` nodes.
 
 ## Example: Simple Math Graph
 

@@ -12,10 +12,13 @@ export interface Edge {
   dst: PortRef;
   channel?: string;
 }
+export interface Ref {
+  ref: string;
+}
 export interface PropValue {
   name: string;
+  type?: string;
   value?: any;
-  ref?: boolean;
 }
 export interface Node {
   name: string;
@@ -41,6 +44,7 @@ export interface PortDef {
     [key: string]: unknown;
   };
   multi?: boolean;
+  optional?: boolean;
   description?: string;
 }
 export interface PropDef {
@@ -51,6 +55,10 @@ export interface PropDef {
   };
   default?: any;
   description?: string;
+  label?: string;
+  group?: string;
+  order?: number;
+  row?: string;
   required?: boolean;
   options?: string[];
 }

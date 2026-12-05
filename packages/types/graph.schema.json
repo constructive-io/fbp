@@ -47,7 +47,7 @@
       "description": "A configuration parameter value on a node instance. Values may be literals or Ref objects.",
       "properties": {
         "name": { "type": "string", "minLength": 1 },
-        "type": { "type": "string", "minLength": 1 },
+        "type": { "type": "string", "minLength": 1, "description": "Optional data type shorthand of the stored value." },
         "value": {
           "description": "Literal JSON value or a Ref object.",
           "oneOf": [
@@ -57,7 +57,7 @@
         },
         "description": { "type": "string" }
       },
-      "required": ["name", "type"],
+      "required": ["name"],
       "additionalProperties": false
     },
 
