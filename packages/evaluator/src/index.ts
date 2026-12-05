@@ -1,3 +1,4 @@
+export { findCycle, formatCycle } from './cycles';
 export { evaluate } from './evaluate';
 export type { EvaluateOptions, NodeDefinitionWithImpl, NodeImplFn, PropDefinitionWithOptions } from './types';
 export type { GraphValidationError, GraphValidationErrorCode, ValidateGraphOptions } from './validate';
