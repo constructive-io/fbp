@@ -1,0 +1,46 @@
+{
+  "name": "@fbp/tree",
+  "version": "0.1.0",
+  "description": "Content-addressed tree of plain JSON nodes: canonical form, hashes, paths, diff and mountable storage backends",
+  "author": "Constructive <developers@constructive.io>",
+  "license": "MIT",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "scripts": {
+    "prepack": "npm run build",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "clean": "makage clean",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@noble/hashes": "^1.8.0"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.10.4",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.0",
+    "typescript": "^5.1.6"
+  },
+  "keywords": [
+    "content-addressed",
+    "merkle",
+    "tree",
+    "storage",
+    "fbp"
+  ],
+  "homepage": "https://github.com/constructive-io/fbp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/fbp"
+  },
+  "bugs": {
+    "url": "https://github.com/constructive-io/fbp/issues"
+  }
+}

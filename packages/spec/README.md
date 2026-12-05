@@ -717,6 +717,41 @@ const newGraph = setPosition(graph, '/add1', 100, 200);
 
 ---
 
+### Content hashes and storage
+
+A graph is a tree in the sense of [`@fbp/tree`](../tree): children under `nodes`, addressed by path. Its hashes and stored form come from that package; the spec adds the order of the lists it treats as sets.
+
+```typescript
+import { changedPaths, createStorage, hashOf } from '@fbp/spec';
+import { memoryBackend } from '@fbp/tree';
+
+hashOf(graph); // SHA-256 hex, covers the whole graph including `definitions`
+changedPaths(before, after); // ['/sum', '/'] - a changed child before its parent
+
+const storage = createStorage(memoryBackend()); // or a directory, or backends mounted by path
+await storage.save('main', graph); // returns hashOf(graph)
+await storage.load('main');
+```
+
+**Canonical form.** Before a node is serialized by the `@fbp/tree` rule (sorted keys, children as `[name, hash]` sorted by name), its `props` are sorted by `name`, its `edges` by destination node then destination port (edges into the same port keep their order, which is the order of a multi-input), and the graph's `definitions` by `(context, category, name)`. Empty `props`, `edges` and `nodes` are the same as absent. Everything else, `meta` included, is hashed as written.
+
+### Typed props
+
+Declare a definition's props once; `propsOf` returns a node's values (stored, else default) with the types the declaration implies.
+
+```typescript
+import { defineProps, propsOf } from '@fbp/spec';
+
+const props = defineProps([
+  { name: 'speed', type: 'number', default: 1 },
+  { name: 'mode', type: 'string', options: ['loop', 'once'], default: 'loop' },
+  { name: 'label', type: 'string' },
+]);
+
+const definition = { context: 'js', category: 'motion', name: 'spin', props };
+const { speed, mode, label } = propsOf(node, props); // number, 'loop' | 'once', string | undefined
+```
+
 ## Examples
 
 ### Simple Math Graph
