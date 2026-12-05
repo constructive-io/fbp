@@ -94,7 +94,14 @@ function openGraph(
   scopePath: string[] = [],
   parentScope?: Scope
 ): (nodeName: string) => Promise<Record<string, any>> {
-  const { definitions, inputs = {}, props = {}, absent } = options;
+  const { inputs = {}, props = {}, absent } = options;
+  // Definitions stored in the graph (converted subnets) join the ones passed in, for this graph and everything inside it.
+  // A stored definition with no graph only describes a node, so it never replaces one that can run.
+  const supplied = new Set(options.definitions.map(d => defKey(d.context, d.category ?? 'core', d.name)));
+  const stored = ((graph.definitions ?? []) as NodeDefinitionWithImpl[]).filter(
+    d => d.graph || !supplied.has(defKey(d.context, d.category ?? 'core', d.name))
+  );
+  const definitions = stored.length ? [...options.definitions, ...stored] : options.definitions;
 
   // Reject cycles up front, as the validator and the SQL gate do: pulling
   // through a loop would otherwise recurse until the stack overflows.
@@ -111,7 +118,7 @@ function openGraph(
 
   const defMap = new Map<string, NodeDefinitionWithImpl>();
   for (const def of definitions) {
-    defMap.set(defKey(def.context, def.category, def.name), def);
+    defMap.set(defKey(def.context, def.category ?? 'core', def.name), def);
   }
 
   // Graph-level context used as default for node lookups
@@ -279,7 +286,7 @@ function openGraph(
 
       // One evaluation of the inner graph serves every output port.
       const pull = openGraph(
-        { name: `${nodeName}_subnet`, context: graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
+        { name: `${nodeName}_subnet`, context: node.context || graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
         { definitions, inputs: subnetInputs, props: subnetProps, absent: absentInputs },
         assetPath,
         [...scopePath, nodeName],
@@ -326,6 +333,8 @@ function openGraph(
      */
     const notTaken = (outputs: Record<string, any>, port: string) => !(port in outputs);
     const skipped: Record<string, any> = {};
+    // A digital asset is a subnet stored once: its unwired arms stay dark inside it, as in an inline subnet.
+    const absentInputs = new Set<string>();
 
     const declaredPortNames = new Set<string>();
     if (definition.inputs) {
@@ -341,6 +350,10 @@ function openGraph(
               : { value: upstreamOutputs[edge.src.port] };
           }));
           const values = arrived.filter((slot): slot is { value: any } => slot !== undefined);
+          if (edges.length > 0 && values.length === 0 && definition.graph && !inputPort.optional) {
+            absentInputs.add(inputPort.name);
+            continue;
+          }
           if (edges.length > 0 && values.length === 0 && !inputPort.optional) {
             cache.set(nodeName, skipped);
             return skipped;
@@ -351,7 +364,9 @@ function openGraph(
             const edge = edges[0];
             const upstreamOutputs = await evaluateNode(edge.src.node);
             if (notTaken(upstreamOutputs, edge.src.port)) {
-              if (!inputPort.optional) {
+              if (definition.graph) {
+                absentInputs.add(inputPort.name);
+              } else if (!inputPort.optional) {
                 cache.set(nodeName, skipped);
                 return skipped;
               }
@@ -370,6 +385,10 @@ function openGraph(
           const edge = edges[0];
           const upstreamOutputs = await evaluateNode(edge.src.node);
           if (notTaken(upstreamOutputs, edge.src.port)) {
+            if (definition.graph) {
+              absentInputs.add(portName);
+              continue;
+            }
             cache.set(nodeName, skipped);
             return skipped;
           }
@@ -400,8 +419,8 @@ function openGraph(
 
       // One evaluation of the asset's graph serves every output port.
       const pull = openGraph(
-        { name: `${nodeName}_asset`, context: assetGraph.context, nodes: assetGraph.nodes, edges: assetGraph.edges },
-        { definitions, inputs: nodeInputs, props: nodeProps },
+        { name: `${nodeName}_asset`, context: assetGraph.context, nodes: assetGraph.nodes, edges: assetGraph.edges, definitions: assetGraph.definitions },
+        { definitions, inputs: nodeInputs, props: nodeProps, absent: absentInputs },
         [...assetPath, key]
       );
       const assetOutputs: Record<string, any> = {};

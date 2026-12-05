@@ -117,6 +117,26 @@ graph = unpromoteParam(graph, '/pricing', 'rate');  // inner node keeps 0.5
 const definition = subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' });
 ```
 
+### Definitions: a subnet as a node type
+
+`defineSubnet` stores a finished subnet once, in the graph's `definitions`, and replaces it with an instance: a plain node whose `type` is `category:name` and whose props are the parameter values it had. More instances are ordinary nodes of that type. The evaluator finds the definition in the graph and runs its inner graph with the instance's inputs and props, the same way it runs an inline subnet.
+
+```typescript
+import { defineSubnet, findDefinition, instanceToSubnet, insertNode } from '@fbp/spec';
+
+graph = defineSubnet(graph, '/pricing', { context: 'js', category: 'shop', name: 'pricing' });
+// graph.nodes:       [..., { name: 'pricing', type: 'shop:pricing', props: [{ name: 'rate', value: 0.5 }] }]
+// graph.definitions: [{ context: 'js', category: 'shop', name: 'pricing', inputs, outputs, props, graph: { nodes, edges } }]
+
+graph = insertNode(graph, '/', { name: 'sale', type: 'shop:pricing' }); // a second instance
+
+findDefinition(graph, getNode(graph, '/sale')); // the stored definition
+graph = instanceToSubnet(graph, '/sale');       // back to an editable inline subnet (the definition stays)
+```
+
+A definition stands alone: `defineSubnet` rewrites absolute references inside it as relative ones and throws when an inner node refers to something outside the subnet (promote that to a parameter first).
+
+
 #### Parameter panels
 
 A parameter panel is a form over a node's `PropDef[]`. `paramsSchema(defs)` is its data schema (a JSON Schema, with the panel hints under `x-ui` for `json-schema-to-blocks`) and `paramsLayout(defs)` its UI schema: each `group` is a section, and parameters of a section sharing a `row` sit side by side.
