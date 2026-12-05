@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.5.0](https://github.com/constructive-io/fbp/compare/@fbp/types@1.4.1...@fbp/types@1.5.0) (2026-12-05)
+
+### Features
+
+- **spec:** subnets, promoted parameters and parameter panels ([#15](https://github.com/constructive-io/fbp/issues/15)) ([4d2ab76](https://github.com/constructive-io/fbp/commit/4d2ab76144c3f04f2aec7099d3936f15d5efd33c))
+
 ## [1.4.1](https://github.com/constructive-io/fbp/compare/@fbp/types@1.4.0...@fbp/types@1.4.1) (2026-12-05)
 
 ### Bug Fixes

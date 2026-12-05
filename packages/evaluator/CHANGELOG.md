@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.7.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@1.6.0...@fbp/evaluator@1.7.0) (2026-12-05)
+
+### Features
+
+- **spec:** subnets, promoted parameters and parameter panels ([#15](https://github.com/constructive-io/fbp/issues/15)) ([4d2ab76](https://github.com/constructive-io/fbp/commit/4d2ab76144c3f04f2aec7099d3936f15d5efd33c))
+
 # [1.6.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@1.5.0...@fbp/evaluator@1.6.0) (2026-12-05)
 
 ### Features

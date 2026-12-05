@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [0.4.2](https://github.com/constructive-io/fbp/compare/@fbp/examples@0.4.1...@fbp/examples@0.4.2) (2026-12-05)
+
+**Note:** Version bump only for package @fbp/examples
+
 ## [0.4.1](https://github.com/constructive-io/fbp/compare/@fbp/examples@0.4.0...@fbp/examples@0.4.1) (2026-12-05)
 
 **Note:** Version bump only for package @fbp/examples
