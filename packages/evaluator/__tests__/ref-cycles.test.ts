@@ -95,4 +95,85 @@ describe('references that loop through a subnet', () => {
     await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'reader', outputPort: 'sum' }))
       .rejects.toThrow('Graph "page" contains a cycle: reader -> reader');
   });
+
+  it('a reference on a node the subnet never reads is not a dependency of the subnet', async () => {
+    const unused: Node = { name: 'unused', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] };
+    const sub = subnet('sub', '');
+    const graph = page(
+      [
+        { ...sub, nodes: [...sub.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 3 }] } : n)), unused] },
+        { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+      ],
+      [edge('sub', 'out', 'page', 'a')]
+    );
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' })).toBe(7);
+  });
+
+  it('a node the subnet reads only through a reference still counts', async () => {
+    const sub = subnet('sub', './held');
+    const graph = page(
+      [
+        { ...sub, nodes: [...sub.nodes!, { name: 'held', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] }] },
+        { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+      ],
+      [edge('sub', 'out', 'page', 'a')]
+    );
+    expect(cyclesOf(graph)).toEqual([['sub', 'page', 'sub']]);
+    await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' }))
+      .rejects.toThrow('Graph "page" contains a cycle: sub -> page -> sub');
+  });
+
+  it('checks deeply nested subnets once each', async () => {
+    let nested = subnet('level0', '');
+    nested = { ...nested, nodes: nested.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 1 }] } : n)) };
+    for (let depth = 1; depth < 40; depth++) nested = subnet(`level${depth}`, '', nested);
+    const graph = page([nested]);
+    const started = Date.now();
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await run(graph, 'level39')).toBe(2);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it('one subnet object placed twice is read by where each copy sits', async () => {
+    // `/outer/shared/held` is a sibling only for the copy inside `outer`, so only that copy reads `held`.
+    const base = subnet('shared', '/outer/shared/held');
+    const shared: Node = {
+      ...base,
+      nodes: [...base.nodes!, { name: 'held', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] }]
+    };
+    const holder = (name: string): Node => ({
+      name,
+      type: 'core:subnet',
+      nodes: [shared, { name: 'out', type: 'core:graphOutput' }],
+      edges: [edge('shared', 'out', 'out', 'value')]
+    });
+    const graph = page(
+      [holder('other'), holder('outer'), { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }],
+      [edge('outer', 'out', 'page', 'a')]
+    );
+    expect(cyclesOf(graph)).toEqual([['outer', 'page', 'outer']]);
+    await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'page', outputPort: 'sum' }))
+      .rejects.toThrow('Graph "page" contains a cycle: outer -> page -> outer');
+  });
+
+  it('a subnet whose name looks like another subnet\'s path is not mistaken for it', () => {
+    const held: Node = { name: 'held', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: '/page' } }] };
+    const lookalike = subnet('a/b', './in');
+    const inner = subnet('b', './held');
+    const graph = page(
+      [
+        { ...lookalike, nodes: [...lookalike.nodes!, held] },
+        {
+          name: 'a',
+          type: 'core:subnet',
+          nodes: [{ ...inner, nodes: [...inner.nodes!, held] }, { name: 'out', type: 'core:graphOutput' }],
+          edges: [edge('b', 'out', 'out', 'value')]
+        },
+        { name: 'page', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+      ],
+      [edge('a', 'out', 'page', 'a')]
+    );
+    expect(cyclesOf(graph)).toEqual([['a', 'page', 'a']]);
+  });
 });

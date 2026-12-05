@@ -52,8 +52,11 @@ interface Scope {
  * A reference held anywhere inside an inline subnet is a dependency of that subnet: to produce
  * its outputs the subnet reads what its inner nodes refer to. So an inner node that refers to
  * the subnet enclosing it, or to a sibling fed by that subnet, is a cycle like any other.
+ * Inner nodes that no output of the subnet pulls are never evaluated, so theirs do not count.
  */
-export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wiring): Edge[] {
+export function refEdges(
+  nodes: Node[], scopePath: string[] = [], wiring?: Wiring, reads = new Map<string, Set<string>>()
+): Edge[] {
   const names = new Set(nodes.map(n => n.name));
   const scope = joinPath(scopePath);
   const edges: Edge[] = [];
@@ -101,12 +104,42 @@ export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wirin
       }
     }
     if (holder.type !== SUBNET) return;
+    const inner = [...holderScope, holder.name];
+    const innerContext = holder.context || context;
+    const innerWiring = wiring && { ...wiring, edges: holder.edges ?? [], context: innerContext };
+    // Only the nodes its outputs pull are read: a reference on any other inner node is never resolved.
+    // Keyed by where the subnet sits: the same node object placed twice reads by its own scope and context.
+    const at = JSON.stringify(inner);
+    let read = reads.get(at);
+    if (!read) {
+      read = pulled(holder.nodes ?? [], [...(holder.edges ?? []), ...refEdges(holder.nodes ?? [], inner, innerWiring, reads)]);
+      reads.set(at, read);
+    }
     for (const child of holder.nodes ?? []) {
-      collect(child, [...holderScope, holder.name], dependent, holder.edges ?? [], holder.context || context);
+      if (read.has(child.name)) collect(child, inner, dependent, holder.edges ?? [], innerContext);
     }
   };
   for (const node of nodes) collect(node, scopePath, node.name, wiring?.edges ?? [], wiring?.context ?? '');
   return edges;
+}
+
+/** The nodes a subnet evaluates to produce its outputs: its graphOutputs and everything upstream of them. */
+function pulled(nodes: Node[], edges: Edge[]): Set<string> {
+  const upstream = new Map<string, string[]>();
+  for (const edge of edges) {
+    const sources = upstream.get(edge.dst.node);
+    if (sources) sources.push(edge.src.node);
+    else upstream.set(edge.dst.node, [edge.src.node]);
+  }
+  const read = new Set<string>();
+  const pending = nodes.filter(n => n.type === GRAPH_OUTPUT).map(n => n.name);
+  while (pending.length) {
+    const name = pending.pop()!;
+    if (read.has(name)) continue;
+    read.add(name);
+    pending.push(...(upstream.get(name) ?? []));
+  }
+  return read;
 }
 
 /** What `refEdges` needs to tell a typed value that a wire overrides from one that is read. */
