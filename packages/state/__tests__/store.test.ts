@@ -77,6 +77,12 @@ describe('store', () => {
     expect(seen).toEqual([[true, false], [false, true], [true, false]]);
   });
 
+  it('keeps no history when the limit is zero', () => {
+    const store = createStore(tree(), { limit: 0 });
+    store.set('/graph/price', { value: 4 });
+    expect(store.canUndo()).toBe(false);
+  });
+
   it('brings back untracked nodes under a parent that undo removed', () => {
     const store = createStore(tree(), { untracked: ['/panel/view'] });
     store.set('/panel', { nodes: [] });

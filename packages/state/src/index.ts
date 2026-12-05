@@ -63,7 +63,7 @@ export function createStore<T extends TreeNode>(initial: T, options: StoreOption
     }
     // A write that only touched untracked subtrees is not an undo step.
     if (history && !same(carry(root, before), root)) {
-      undone = [...undone, before].slice(-limit);
+      undone = limit > 0 ? [...undone, before].slice(-limit) : [];
       redone = [];
     }
     for (const { path, listener } of [...subscriptions]) {
