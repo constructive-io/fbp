@@ -57,6 +57,36 @@ export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wirin
   const names = new Set(nodes.map(n => n.name));
   const scope = joinPath(scopePath);
   const edges: Edge[] = [];
+  const find = (segments: string[]): Node | undefined => {
+    if (segments.length <= scopePath.length || scopePath.some((part, i) => segments[i] !== part)) return undefined;
+    let level = nodes;
+    let found: Node | undefined;
+    for (const part of segments.slice(scopePath.length)) {
+      found = level.find(n => n.name === part);
+      if (!found) return undefined;
+      level = found.nodes ?? [];
+    }
+    return found;
+  };
+  // The siblings a reference reads. A `.prop` reference reads whatever that prop refers to, wired or not.
+  const follow = (value: any, from: string[], seen: string[]): string[] => {
+    if (!isRef(value)) return [];
+    let target;
+    try {
+      target = resolveRef(joinPath(from), value.ref);
+    } catch {
+      return [];
+    }
+    const segments = parsePath(target.path);
+    const owner = segments.slice(0, -1);
+    if (target.prop === undefined) {
+      const sibling = segments[segments.length - 1];
+      return sibling !== undefined && names.has(sibling) && joinPath(owner) === scope ? [sibling] : [];
+    }
+    const key = `${target.path}.${target.prop}`;
+    if (seen.includes(key)) return [];
+    return follow(find(segments)?.props?.find(p => p.name === target.prop)?.value, owner, [...seen, key]);
+  };
   const collect = (holder: Node, holderScope: string[], dependent: string, wires: Edge[], context: string) => {
     for (const prop of holder.props ?? []) {
       if (!isRef(prop.value)) continue;
@@ -66,18 +96,7 @@ export function refEdges(nodes: Node[], scopePath: string[] = [], wiring?: Wirin
         wires.some(wire => wire.dst.node === holder.name && wire.dst.port === prop.name) &&
         !wiring.declaresProp(holder.context || context, holder.type, prop.name)
       ) continue;
-      let target;
-      try {
-        target = resolveRef(joinPath(holderScope), prop.value.ref);
-      } catch {
-        continue;
-      }
-      const segments = parsePath(target.path);
-      const sibling = segments[segments.length - 1];
-      if (
-        target.prop === undefined && sibling !== undefined && names.has(sibling) &&
-        joinPath(segments.slice(0, -1)) === scope
-      ) {
+      for (const sibling of follow(prop.value, holderScope, [])) {
         edges.push({ src: { node: sibling, port: 'value' }, dst: { node: dependent, port: prop.name } });
       }
     }

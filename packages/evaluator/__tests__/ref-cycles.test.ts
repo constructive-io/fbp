@@ -81,4 +81,18 @@ describe('references that loop through a subnet', () => {
     expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
     expect(await evaluate(graph, { definitions: mathDefinitions, outputNode: 'double', outputPort: 'sum' })).toBe(11);
   });
+
+  it('a `.prop` reference reads what that prop refers to, even on a wired input', async () => {
+    const graph = page(
+      [
+        { name: 'one', type: 'const:number', props: [{ name: 'value', value: 1 }] },
+        { name: 'held', type: 'math:add', props: [{ name: 'b', value: { ref: './reader' } }] },
+        { name: 'reader', type: 'math:add', props: [{ name: 'a', value: 1 }, { name: 'b', value: { ref: './held.b' } }] }
+      ],
+      [edge('one', 'value', 'held', 'a'), edge('one', 'value', 'held', 'b')]
+    );
+    expect(cyclesOf(graph)).toEqual([['reader', 'reader']]);
+    await expect(evaluate(graph, { definitions: mathDefinitions, outputNode: 'reader', outputPort: 'sum' }))
+      .rejects.toThrow('Graph "page" contains a cycle: reader -> reader');
+  });
 });
