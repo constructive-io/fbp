@@ -152,7 +152,13 @@
         "type": { "type": "string", "description": "Data type shorthand (e.g., 'string', 'number', 'boolean', 'json', 'any')." },
         "schema": { "type": "object", "description": "Optional JSON Schema for structured type validation." },
         "default": { "description": "Default value." },
-        "description": { "type": "string" }
+        "description": { "type": "string" },
+        "required": { "type": "boolean", "description": "If true, instances must set this property." },
+        "options": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Allowed values for an enum/select property."
+        }
       },
       "required": ["name"],
       "additionalProperties": false
@@ -160,7 +166,7 @@
 
     "NodeDefinition": {
       "type": "object",
-      "description": "Definition of a node type. Identity is the (context, name) tuple. When a graph field is present, this is a digital asset (composite node) whose implementation is the internal sub-graph. When absent, it is a leaf node requiring an external implementation.",
+      "description": "Definition of a node type. Identity is the (context, category, name) tuple. When a graph field is present, this is a digital asset (composite node) whose implementation is the internal sub-graph. When absent, it is a leaf node requiring an external implementation.",
       "properties": {
         "context": {
           "type": "string",
@@ -175,7 +181,8 @@
         },
         "category": {
           "type": "string",
-          "description": "Category for editor palette organization (not part of identity)."
+          "minLength": 1,
+          "description": "Category within the context (e.g., 'math', 'const'). Node.type references a definition as 'category:name', and the evaluator keys definitions by (context, category, name)."
         },
         "inputs": {
           "type": "array",
@@ -198,10 +205,14 @@
           "type": "boolean",
           "description": "If true, this node must always be re-evaluated even when inputs haven't changed (e.g., http/fetch, time/now)."
         },
+        "runtime": {
+          "type": "string",
+          "description": "How a leaf node's implementation runs (e.g., 'inline' in-process vs 'http' as a remote function)."
+        },
         "icon": { "type": "string" },
         "description": { "type": "string" }
       },
-      "required": ["context", "name"],
+      "required": ["context", "name", "category"],
       "additionalProperties": false
     }
   },
