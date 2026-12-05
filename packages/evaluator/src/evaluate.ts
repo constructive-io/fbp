@@ -1,5 +1,6 @@
 import type { Edge, Graph, Node } from '@fbp/types';
 
+import { findCycle, formatCycle } from './cycles';
 import type { EvaluateOptions,NodeDefinitionWithImpl } from './types';
 
 /**
@@ -32,7 +33,23 @@ function parseTaskIdentifier(type: string): [string, string] {
  * @returns Promise resolving to the value at the specified output port
  */
 export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<any> {
+  return evaluateGraph(graph, options, []);
+}
+
+/**
+ * @param assetPath - definition keys of the digital assets being evaluated,
+ *   outermost first, so an asset that contains itself throws instead of
+ *   recursing forever.
+ */
+async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: string[]): Promise<any> {
   const { definitions, outputNode, outputPort, inputs = {}, props = {} } = options;
+
+  // Reject cycles up front, as the validator and the SQL gate do: pulling
+  // through a loop would otherwise recurse until the stack overflows.
+  const cycle = findCycle(graph.nodes.map(n => n.name), graph.edges);
+  if (cycle) {
+    throw new Error(`Graph "${graph.name}" contains a cycle: ${formatCycle(cycle)}`);
+  }
 
   // Build lookup maps
   const nodeMap = new Map<string, Node>();
@@ -158,7 +175,7 @@ export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<
           }
           
           // Recursively evaluate the subnet's internal graph
-          const subnetResult = await evaluate(
+          const subnetResult = await evaluateGraph(
             {
               name: `${nodeName}_subnet`,
               context: graphContext || undefined,
@@ -170,7 +187,8 @@ export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<
               outputNode: outputBoundaryNode.name,
               outputPort: 'value',
               inputs: subnetInputs
-            }
+            },
+            assetPath
           );
           
           subnetOutputs[outputPort.name] = subnetResult;
@@ -184,7 +202,8 @@ export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<
     // Get the definition for this node — resolve context from node override or graph default
     const nodeContext = node.context || graphContext;
     const [nodeCategory, nodeDefName] = parseTaskIdentifier(node.type);
-    const definition = defMap.get(defKey(nodeContext, nodeCategory, nodeDefName));
+    const key = defKey(nodeContext, nodeCategory, nodeDefName);
+    const definition = defMap.get(key);
     if (!definition) {
       throw new Error(`No definition found for node: ${nodeContext}:${node.type}`);
     }
@@ -272,6 +291,9 @@ export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<
 
     // Digital asset: definition has an internal graph — evaluate it recursively
     if (definition.graph) {
+      if (assetPath.includes(key)) {
+        throw new Error(`Digital asset "${nodeContext}:${node.type}" contains itself: ${formatCycle([...assetPath, key])}`);
+      }
       const assetGraph = definition.graph;
 
       // Find all output boundary nodes in the asset's graph
@@ -282,9 +304,10 @@ export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<
         const portNameProp = outputBoundaryNode.props?.find(p => p.name === 'portName');
         const portName = (portNameProp?.value as string) || outputBoundaryNode.name;
 
-        const result = await evaluate(
+        const result = await evaluateGraph(
           { name: `${nodeName}_asset`, context: assetGraph.context, nodes: assetGraph.nodes, edges: assetGraph.edges },
-          { definitions, outputNode: outputBoundaryNode.name, outputPort: 'value', inputs: nodeInputs, props: nodeProps }
+          { definitions, outputNode: outputBoundaryNode.name, outputPort: 'value', inputs: nodeInputs, props: nodeProps },
+          [...assetPath, key]
         );
 
         assetOutputs[portName] = result;

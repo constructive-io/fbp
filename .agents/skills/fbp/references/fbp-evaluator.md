@@ -142,6 +142,12 @@ const result = evaluate(graph, {
 });
 ```
 
+### Cycle Detection
+
+Every graph level must be acyclic. `evaluate` checks each graph (and each subnet or digital asset it enters) before running it and throws with the ordered path, e.g. `Graph "g" contains a cycle: add -> multiply -> add`. A digital asset that contains itself, directly or through other assets, throws too.
+
+`validateGraph` reports the same problems as `CYCLE_DETECTED` errors with the cycle in `path`. `findCycle(nodeNames, edges)` is exported for other tools: it walks upstream depth-first and keeps the nodes still being resolved on a stack (the way pgpm resolves dependencies), so reaching one of them again is a cycle.
+
 ## Example: Building a Node Library
 
 ```typescript

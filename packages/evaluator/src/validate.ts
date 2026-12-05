@@ -1,5 +1,6 @@
 import type { Edge, Graph, Node, NodeDefinition } from '@fbp/types';
 
+import { findCycle, formatCycle } from './cycles';
 import type { NodeDefinitionWithImpl } from './types';
 
 /**
@@ -16,7 +17,8 @@ const BOUNDARY_TYPES = new Set(['graphInput', 'graphOutput', 'graphProp']);
  */
 export type GraphValidationErrorCode =
   | 'MISSING_REQUIRED_INPUT'
-  | 'MISSING_REQUIRED_PROP';
+  | 'MISSING_REQUIRED_PROP'
+  | 'CYCLE_DETECTED';
 
 export interface GraphValidationError {
   code: GraphValidationErrorCode;
@@ -26,6 +28,12 @@ export interface GraphValidationError {
   port?: string;
   /** For MISSING_REQUIRED_PROP: the unsupplied required prop. */
   prop?: string;
+  /**
+   * For CYCLE_DETECTED: the cycle in data-flow order, starting and ending on
+   * the same node (qualified like `node`), e.g. `['a', 'b', 'a']`. For a
+   * digital asset that contains itself, the asset path down to the repeat.
+   */
+  path?: string[];
   message: string;
 }
 
@@ -88,6 +96,10 @@ function nodeHasProp(node: Node, propName: string): boolean {
  *    and recursed into.
  *  - Digital-asset definitions (definitions carrying an internal `graph`) are
  *    recursed into.
+ *  - Each graph level (top level, inline subnet, asset graph) must be acyclic,
+ *    else `CYCLE_DETECTED` with the ordered cycle path, like the SQL validator.
+ *    A digital asset whose graph uses itself, directly or through other assets,
+ *    is also a `CYCLE_DETECTED`.
  *
  * Deliberately NOT flagged (kept consistent with the evaluator + SQL):
  *  - `graphInput` / `graphProp` boundaries — supplied at runtime.
@@ -113,6 +125,12 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
   };
   registerDefs(options.definitions as NodeDefinition[] | undefined);
 
+  const qualify = (pathPrefix: string, name: string) => (pathPrefix ? `${pathPrefix}/${name}` : name);
+
+  // Digital assets currently being visited, outermost first, so an asset that
+  // contains itself is reported instead of recursed into forever.
+  const assetStack: { key: string; node: string }[] = [];
+
   const visit = (g: Graph, pathPrefix: string): void => {
     // Definitions can be embedded per-graph (digital assets carry their own).
     registerDefs(g.definitions);
@@ -120,10 +138,21 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
     const graphContext = g.context || '';
     const connected = connectedPorts(g.edges ?? []);
 
+    const cycle = findCycle((g.nodes ?? []).map(n => n.name), g.edges ?? []);
+    if (cycle) {
+      const path = cycle.map(name => qualify(pathPrefix, name));
+      errors.push({
+        code: 'CYCLE_DETECTED',
+        node: path[0],
+        path,
+        message: `Graph contains a cycle: ${formatCycle(path)}`,
+      });
+    }
+
     for (const node of g.nodes ?? []) {
       if (BOUNDARY_TYPES.has(node.type)) continue;
 
-      const qualifiedName = pathPrefix ? `${pathPrefix}/${node.name}` : node.name;
+      const qualifiedName = qualify(pathPrefix, node.name);
       const nodeConnected = connected.get(node.name) ?? new Set<string>();
 
       // Inline subnet: validate against its declared interface, then recurse.
@@ -148,7 +177,8 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
 
       const nodeContext = node.context || graphContext;
       const [category, name] = parseTaskIdentifier(node.type);
-      const definition = defMap.get(defKey(nodeContext, category, name));
+      const key = defKey(nodeContext, category, name);
+      const definition = defMap.get(key);
 
       // Unknown definition: opaque node (possibly a runtime handler). Skip —
       // matches the SQL validator + evaluator, which do not require a definition.
@@ -181,7 +211,20 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
 
       // Digital asset: recurse into the definition's internal graph.
       if (definition.graph) {
+        const repeat = assetStack.findIndex(entry => entry.key === key);
+        if (repeat !== -1) {
+          const path = [...assetStack.slice(repeat).map(entry => entry.node), qualifiedName];
+          errors.push({
+            code: 'CYCLE_DETECTED',
+            node: qualifiedName,
+            path,
+            message: `Digital asset "${node.type}" contains itself: ${formatCycle(path)}`,
+          });
+          continue;
+        }
+        assetStack.push({ key, node: qualifiedName });
         visit(definition.graph, qualifiedName);
+        assetStack.pop();
       }
     }
   };
