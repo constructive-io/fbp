@@ -747,7 +747,7 @@ export default function Home() {
           key={jumpPath}
           initialCwd={jumpPath}
           graph={graph}
-          definitions={graph.definitions as NodeDefinitionWithImpl[]}
+          definitions={allDefinitions}
           evaluateFn={evaluate}
         />
       </div>
