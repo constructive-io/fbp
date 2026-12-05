@@ -187,6 +187,8 @@ subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' })
 
 References (`isRef`, `parseRef`, `resolveRef`, `relativeRef`, `findRefs`) are absolute or relative to the holder's scope (`./sibling`, `../outer`), with an optional `.prop` suffix. `renameNode` and `moveNode` rewrite the references pointing at the node they change. The evaluator resolves references and passes a subnet's props to its `core:graphProp` nodes.
 
+A value of `{ literal: <json> }` is that JSON verbatim, never read as a reference or unwrapped twice (`isLiteral`, `plainValue`, `storedValue`); use it for a value shaped like `{ ref }` or `{ literal }`. A boundary node declares the port or parameter named by its `portName` / `propName`, else by its own node name (`boundaryName`).
+
 ## Example: Simple Math Graph
 
 ```json

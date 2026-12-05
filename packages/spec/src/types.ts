@@ -15,6 +15,9 @@ export interface Edge {
 export interface Ref {
   ref: string;
 }
+export interface Literal {
+  literal: any;
+}
 export interface PropValue {
   name: string;
   type?: string;

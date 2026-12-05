@@ -14,7 +14,7 @@
  */
 
 import { updateNodeAtPath } from './api';
-import { isRef } from './refs';
+import { isRef, plainValue } from './refs';
 import type { NodeLike } from './subnet';
 import type { Graph, PropDef, Ref } from './types';
 
@@ -122,7 +122,8 @@ export function paramsLayout(defs: readonly PropDef[]): ParamsLayout {
 /**
  * The values a parameter panel shows for a node: the stored prop, else the
  * definition's default. A referenced value is passed through `resolve`, or
- * returned as the reference itself when no resolver is given.
+ * returned as the reference itself when no resolver is given. A `{ literal }`
+ * gives its content.
  */
 export function paramValues(
   node: Pick<NodeLike, 'props'>,
@@ -132,7 +133,7 @@ export function paramValues(
   const values: Record<string, any> = {};
   for (const def of defs) {
     const stored = node.props?.find(p => p.name === def.name)?.value;
-    const value = stored === undefined ? def.default : isRef(stored) && resolve ? resolve(stored) : stored;
+    const value = stored === undefined ? def.default : isRef(stored) ? (resolve ? resolve(stored) : stored) : plainValue(stored);
     if (value !== undefined) values[def.name] = value;
   }
   return values;
@@ -141,6 +142,7 @@ export function paramValues(
 /** Why a value does not fit a parameter, or null when it fits. References always fit. */
 export function checkParam(def: PropDef, value: unknown): string | null {
   if (value === undefined || isRef(value)) return null;
+  value = plainValue(value);
   const type = def.type === undefined ? undefined : JSON_TYPES[def.type];
   const actual = Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;
   if (type === 'integer' ? !Number.isInteger(value) : type !== undefined && actual !== type) {

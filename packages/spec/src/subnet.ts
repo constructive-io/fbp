@@ -54,6 +54,16 @@ function propsOf(node: NodeLike): Record<string, any> {
   return values;
 }
 
+/**
+ * The port or parameter a boundary node declares: its `portName` (`propName`
+ * for a graphProp) when set, else the node's own name.
+ */
+export function boundaryName(node: NodeLike): string {
+  const key = node.type === GRAPH_PROP ? 'propName' : 'portName';
+  const value = node.props?.find(p => p.name === key)?.value;
+  return typeof value === 'string' && value !== '' ? value : node.name;
+}
+
 /** Boundary nodes of one type, ordered by their `order` prop, then by position. */
 function boundaries(scope: ScopeLike, type: string): { node: NodeLike; props: Record<string, any> }[] {
   return (scope.nodes ?? [])
@@ -63,7 +73,7 @@ function boundaries(scope: ScopeLike, type: string): { node: NodeLike; props: Re
 }
 
 function portOf({ node, props }: { node: NodeLike; props: Record<string, any> }): PortDef {
-  const port: PortDef = { name: props.portName ?? node.name };
+  const port: PortDef = { name: boundaryName(node) };
   if (props.dataType !== undefined) port.type = props.dataType;
   for (const field of PORT_FIELDS) {
     if (props[field] !== undefined) (port as any)[field] = props[field];
@@ -87,7 +97,7 @@ export function derivePorts(scope: ScopeLike): { inputs: PortDef[]; outputs: Por
 /** Parameters of a subnet (or graph), read from its `core:graphProp` nodes, in panel order. */
 export function derivePropDefinitions(scope: ScopeLike): PropDef[] {
   return boundaries(scope, GRAPH_PROP).map(({ node, props }) => {
-    const def: PropDef = { name: props.propName ?? node.name };
+    const def: PropDef = { name: boundaryName(node) };
     if (props.dataType !== undefined) def.type = props.dataType;
     for (const field of PROP_FIELDS) {
       if (props[field] !== undefined) (def as any)[field] = props[field];
@@ -403,7 +413,7 @@ export interface PromoteOptions {
 }
 
 function findGraphProp(nodes: NodeLike[], propName: string): NodeLike | undefined {
-  return nodes.find(n => n.type === GRAPH_PROP && (propsOf(n).propName ?? n.name) === propName);
+  return nodes.find(n => n.type === GRAPH_PROP && boundaryName(n) === propName);
 }
 
 /**

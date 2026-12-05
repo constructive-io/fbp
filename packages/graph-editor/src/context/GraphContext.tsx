@@ -1,4 +1,4 @@
-import { definitionType, isNodeType, parseType, structuralDefinitions, SUBNET } from '@fbp/spec';
+import { boundaryName, definitionType, isNodeType, parseType, structuralDefinitions, SUBNET } from '@fbp/spec';
 import type { Edge, Graph, Node, NodeDefinition,PropValue } from '@fbp/spec';
 import React, { createContext, ReactNode,useCallback, useContext, useReducer } from 'react';
 
@@ -619,23 +619,15 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
     });
 
     // Build subnet inputs/outputs/props from boundary nodes (read portName/propName from properties)
-    const getPortName = (n: Node): string => {
-      const prop = n.props?.find(p => p.name === 'portName');
-      return (prop?.value as string) || n.name;
-    };
-    const getPropName = (n: Node): string => {
-      const prop = n.props?.find(p => p.name === 'propName');
-      return (prop?.value as string) || n.name;
-    };
     const subnetInputs = [
-      ...existingInputs.map(n => ({ name: getPortName(n), type: 'any' })),
+      ...existingInputs.map(n => ({ name: boundaryName(n), type: 'any' })),
       ...Array.from(incomingPortMap.values()).map(name => ({ name, type: 'any' }))
     ];
     const subnetOutputs = [
-      ...existingOutputs.map(n => ({ name: getPortName(n), type: 'any' })),
+      ...existingOutputs.map(n => ({ name: boundaryName(n), type: 'any' })),
       ...Array.from(outgoingPortMap.values()).map(name => ({ name, type: 'any' }))
     ];
-    const subnetProps = existingProps.map(n => ({ name: getPropName(n), type: 'any' }));
+    const subnetProps = existingProps.map(n => ({ name: boundaryName(n), type: 'any' }));
 
     // Collect all nodes for the subnet and apply autolayout
     const allSubnetNodes = [...selectedNodes, ...newInputNodes, ...newOutputNodes];

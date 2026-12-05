@@ -1,6 +1,6 @@
 import {
   assertTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP,
-  hoistDefinitions, isRef, joinPath, parsePath, resolveRef, SUBNET, typeKey
+  boundaryName, hoistDefinitions, isLiteral, isRef, joinPath, parsePath, plainValue, resolveRef, SUBNET, typeKey
 } from '@fbp/spec';
 import type { Edge, Graph, Node } from '@fbp/spec';
 
@@ -133,9 +133,11 @@ function openGraph(
   /**
    * Resolve a prop value: a `{ ref }` takes the value of the node it points at
    * (its `value` output, or the named prop for a '.prop' reference). The target
-   * is in this scope or one that encloses it.
+   * is in this scope or one that encloses it. A `{ literal }` is its content,
+   * verbatim.
    */
   async function resolve(value: any, holder: string, chain: string[] = []): Promise<any> {
+    if (isLiteral(value)) return value.literal;
     if (!isRef(value)) return value;
     const target = resolveRef(joinPath(scopePath), value.ref);
     const segments = parsePath(target.path);
@@ -184,9 +186,7 @@ function openGraph(
     // Handle system nodes (graphInput, graphOutput, graphProp)
     // System nodes are identified by their type name — reserved, no definition lookup needed
     if (node.type === GRAPH_INPUT) {
-      // Get the port name from the portName property
-      const portNameProp = node.props?.find(p => p.name === 'portName');
-      const inputName = (portNameProp?.value as string) || nodeName;
+      const inputName = boundaryName(node);
       // A wired input whose arm was not taken stays dark, default or not, as it would in the flat graph.
       if (absent?.has(inputName)) {
         cache.set(nodeName, {});
@@ -196,7 +196,7 @@ function openGraph(
       let value = inputs[inputName];
       if (value === undefined) {
         const defaultProp = node.props?.find(p => p.name === 'default');
-        value = defaultProp?.value;
+        value = plainValue(defaultProp?.value);
       }
       const result = { value };
       cache.set(nodeName, result);
@@ -204,12 +204,10 @@ function openGraph(
     }
 
     if (node.type === GRAPH_PROP) {
-      // Get the prop name from the propName property
-      const propNameProp = node.props?.find(p => p.name === 'propName');
-      const propName = (propNameProp?.value as string) || nodeName;
+      const propName = boundaryName(node);
       let value = props[propName];
       if (value === undefined) {
-        value = node.props?.find(p => p.name === 'default')?.value;
+        value = plainValue(node.props?.find(p => p.name === 'default')?.value);
       }
       const result = { value };
       cache.set(nodeName, result);
@@ -280,9 +278,7 @@ function openGraph(
       );
       const subnetOutputs: Record<string, any> = {};
       for (const outputPort of outputPorts) {
-        const outputBoundaryNode = children.find(n =>
-          n.type === GRAPH_OUTPUT && n.props?.find(p => p.name === 'portName')?.value === outputPort.name
-        );
+        const outputBoundaryNode = children.find(n => n.type === GRAPH_OUTPUT && boundaryName(n) === outputPort.name);
         if (!outputBoundaryNode) {
           throw new Error(`Output boundary node not found for port: ${outputPort.name}`);
         }
@@ -410,9 +406,8 @@ function openGraph(
       );
       const assetOutputs: Record<string, any> = {};
       for (const outputBoundaryNode of assetGraph.nodes.filter(n => n.type === GRAPH_OUTPUT)) {
-        const portNameProp = outputBoundaryNode.props?.find(p => p.name === 'portName');
         const result = await pull(outputBoundaryNode.name);
-        if ('value' in result) assetOutputs[(portNameProp?.value as string) || outputBoundaryNode.name] = result.value;
+        if ('value' in result) assetOutputs[boundaryName(outputBoundaryNode)] = result.value;
       }
 
       cache.set(nodeName, assetOutputs);

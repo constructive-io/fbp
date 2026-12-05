@@ -53,6 +53,7 @@ Every stored value has one address, and addresses are the only way anything refe
 - **Node:** an absolute path of node names from the root, `/paper/figures/orbit` (`parsePath`, `joinPath`, `getNode`).
 - **Prop of a node:** the path plus `.prop`, `/paper/metadata.title`.
 - **Reference:** a prop value of the form `{ ref: string }`. A relative reference (`./prop_rate`, `../metadata.title`) resolves from the scope that contains the node holding it; a leading `/` starts at the root (`resolveRef`). Relative references are preferred because a subtree that only refers inside itself can be moved, renamed or stored as a definition unchanged.
+- **Literal:** a prop value of the form `{ literal: <json> }` is that JSON verbatim, never read as a reference (`isLiteral`, `plainValue`, `storedValue`). The hash covers the stored form.
 - **Definition:** `(context, category, name)`; an instance's `type` is `category:name` (`definitionType`, `findDefinition`).
 - **Inside a definition:** a definition's graph is its own root. Paths inside it start at that root and never name the instance. A reference cannot leave it: `defineSubnet` rewrites inner absolute references to relative ones and refuses a reference to something outside.
 
