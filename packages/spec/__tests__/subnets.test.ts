@@ -91,6 +91,18 @@ describe('building a subnet', () => {
     expect(() => createSubnet(flat, '/', 'pricing', ['nope'])).toThrow('not found');
     expect(() => createSubnet(graph, '/pricing', 'inner', ['input_a'])).toThrow('Boundary node');
   });
+
+  it('refuses a selection that would loop or strand a reference', () => {
+    // rate -> calc -> total: leaving calc outside would wire it both into and out of the subnet
+    expect(() => createSubnet(flat, '/', 'pricing', ['rate', 'total'])).toThrow('"calc" sits between');
+
+    const referenced: Graph = {
+      ...flat,
+      nodes: [...flat.nodes, { name: 'label', type: 'ui:text', props: [{ name: 'text', value: { ref: './rate' } }] }]
+    };
+    expect(() => createSubnet(referenced, '/', 'pricing', ['rate', 'calc'])).toThrow('"/label" refers to "/rate"');
+    expect(() => createSubnet(referenced, '/', 'pricing', ['rate', 'calc', 'label'])).not.toThrow();
+  });
 });
 
 describe('promoting a parameter', () => {

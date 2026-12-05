@@ -18,7 +18,7 @@
 
 import { getNode, getNodes, insertNode, updateNodeAtPath } from './api';
 import { getParentPath, isRootPath, joinPath, parsePath } from './path';
-import { isRef, movedPath, relativeRef, resolveRef, rewriteRefs } from './refs';
+import { findRefs, isRef, movedPath, relativeRef, resolveRef, rewriteRefs } from './refs';
 import type { Edge, Graph, Node, NodeDefinition, PortDef, PropDef, PropValue } from './types';
 
 export const SUBNET = 'subnet';
@@ -151,7 +151,11 @@ function updateScope<G extends Graph>(
  * Edges between the collapsed nodes move inside. Each wire crossing the
  * selection becomes a port: a `graphInput` per outside source and a
  * `graphOutput` per inside source, named after the port they connect to.
- * References to and from the collapsed nodes are rewritten.
+ * References between the collapsed nodes and out of them are rewritten.
+ *
+ * Throws when a node left outside sits between collapsed nodes (the subnet
+ * would loop through it) or refers to a collapsed node (a reference reaches
+ * its own scope or an enclosing one, never into a subnet).
  */
 export function createSubnet<G extends Graph>(graph: G, scopePath: string, name: string, nodeNames: string[]): G {
   const scopeNodes = getNodes(graph, scopePath);
@@ -168,6 +172,44 @@ export function createSubnet<G extends Graph>(graph: G, scopePath: string, name:
   }
 
   const scope = parsePath(scopePath);
+  const scopeEdges = isRootPath(scopePath) ? graph.edges : getNode(graph, scopePath).edges ?? [];
+
+  // A node left outside that sits between two collapsed nodes would be wired
+  // both into and out of the subnet, which is a loop.
+  const reach = (from: Set<string>, forward: boolean) => {
+    const seen = new Set<string>();
+    const queue = [...from];
+    while (queue.length > 0) {
+      const current = queue.pop();
+      for (const edge of scopeEdges) {
+        const [a, b] = forward ? [edge.src.node, edge.dst.node] : [edge.dst.node, edge.src.node];
+        if (a === current && !selected.has(b) && !seen.has(b)) {
+          seen.add(b);
+          queue.push(b);
+        }
+      }
+    }
+    return seen;
+  };
+  const downstream = reach(selected, true);
+  const between = [...reach(selected, false)].filter(n => downstream.has(n));
+  if (between.length > 0) {
+    throw new Error(`Node "${between[0]}" sits between the collapsed nodes; collapse it with them`);
+  }
+
+  // A reference only reaches its own scope or an enclosing one.
+  const inside = (path: string) => nodeNames.some(n => {
+    const collapsed = joinPath([...scope, n]);
+    return path === collapsed || path.startsWith(`${collapsed}/`);
+  });
+  const stranded = findRefs(graph).find(site => inside(site.target.path) && !inside(site.node));
+  if (stranded) {
+    throw new Error(
+      `Node "${stranded.node}" refers to "${stranded.target.path}", which would move out of its reach; ` +
+      'collapse it with them or remove the reference'
+    );
+  }
+
   const moves = nodeNames.map(n => movedPath(joinPath([...scope, n]), joinPath([...scope, name, n])));
   graph = rewriteRefs(graph, path => {
     for (const move of moves) {
