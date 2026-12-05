@@ -147,6 +147,9 @@ importers:
 
   packages/evaluator:
     dependencies:
+      "@fbp/spec":
+        specifier: workspace:*
+        version: link:../spec/dist
       "@fbp/types":
         specifier: workspace:*
         version: link:../types/dist

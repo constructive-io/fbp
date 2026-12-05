@@ -1,3 +1,4 @@
+import { derivePorts, derivePropDefinitions, isRef, joinPath, parsePath, resolveRef } from '@fbp/spec';
 import type { Edge, Graph, Node } from '@fbp/types';
 
 import { findCycle, formatCycle } from './cycles';
@@ -33,7 +34,52 @@ function parseTaskIdentifier(type: string): [string, string] {
  * @returns Promise resolving to the value at the specified output port
  */
 export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<any> {
-  return evaluateGraph(graph, options, []);
+  const outputs = await openGraph(graph, options, [])(options.outputNode);
+  return outputs[options.outputPort];
+}
+
+/** What a graph is given from outside. `absent` names inputs wired to a branch arm that was not taken. */
+type GraphValues = Pick<EvaluateOptions, 'definitions' | 'inputs' | 'props'> & { absent?: Set<string> };
+
+/** One level of nesting being evaluated: the root graph, a subnet, or a digital asset's graph. */
+interface Scope {
+  /** Path segments from the root graph (a digital asset's graph is its own root). */
+  path: string[];
+  parent?: Scope;
+  getNode(name: string): Node | undefined;
+  evaluateNode(name: string): Promise<Record<string, any>>;
+  /** `chain` lists the props being read, so a prop that refers back to itself is reported. */
+  resolve(value: any, holder: string, chain?: string[]): Promise<any>;
+}
+
+/**
+ * A `{ ref }` to a sibling node's value is a dependency, like an edge.
+ * `scopePath` is where `nodes` live, so absolute references are recognised too.
+ */
+export function refEdges(nodes: Node[], scopePath: string[] = []): Edge[] {
+  const names = new Set(nodes.map(n => n.name));
+  const scope = joinPath(scopePath);
+  const edges: Edge[] = [];
+  for (const node of nodes) {
+    for (const prop of node.props ?? []) {
+      if (!isRef(prop.value)) continue;
+      let target;
+      try {
+        target = resolveRef(scope, prop.value.ref);
+      } catch {
+        continue;
+      }
+      const segments = parsePath(target.path);
+      const sibling = segments[segments.length - 1];
+      if (
+        target.prop === undefined && sibling !== undefined && names.has(sibling) &&
+        joinPath(segments.slice(0, -1)) === scope
+      ) {
+        edges.push({ src: { node: sibling, port: 'value' }, dst: { node: node.name, port: prop.name } });
+      }
+    }
+  }
+  return edges;
 }
 
 /**
@@ -41,12 +87,18 @@ export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<
  *   outermost first, so an asset that contains itself throws instead of
  *   recursing forever.
  */
-async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: string[]): Promise<any> {
-  const { definitions, outputNode, outputPort, inputs = {}, props = {} } = options;
+function openGraph(
+  graph: Graph,
+  options: GraphValues,
+  assetPath: string[],
+  scopePath: string[] = [],
+  parentScope?: Scope
+): (nodeName: string) => Promise<Record<string, any>> {
+  const { definitions, inputs = {}, props = {}, absent } = options;
 
   // Reject cycles up front, as the validator and the SQL gate do: pulling
   // through a loop would otherwise recurse until the stack overflows.
-  const cycle = findCycle(graph.nodes.map(n => n.name), graph.edges);
+  const cycle = findCycle(graph.nodes.map(n => n.name), [...graph.edges, ...refEdges(graph.nodes, scopePath)]);
   if (cycle) {
     throw new Error(`Graph "${graph.name}" contains a cycle: ${formatCycle(cycle)}`);
   }
@@ -85,6 +137,42 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
   const cache = new Map<string, Record<string, any>>();
 
   /**
+   * Resolve a prop value: a `{ ref }` takes the value of the node it points at
+   * (its `value` output, or the named prop for a '.prop' reference). The target
+   * is in this scope or one that encloses it.
+   */
+  async function resolve(value: any, holder: string, chain: string[] = []): Promise<any> {
+    if (!isRef(value)) return value;
+    const target = resolveRef(joinPath(scopePath), value.ref);
+    const segments = parsePath(target.path);
+    const name = segments[segments.length - 1];
+    const owner = segments.slice(0, -1).join('/');
+    let found: Scope | undefined = scope;
+    while (found && found.path.join('/') !== owner) found = found.parent;
+    if (!found || name === undefined || !found.getNode(name)) {
+      throw new Error(`Reference "${value.ref}" on node "${holder}" does not point at a node in its scope or an enclosing one`);
+    }
+    if (target.prop !== undefined) {
+      const key = `${target.path}.${target.prop}`;
+      if (chain.includes(key)) {
+        throw new Error(`Reference "${value.ref}" on node "${holder}" refers back to itself`);
+      }
+      const prop = found.getNode(name).props?.find(p => p.name === target.prop);
+      return found.resolve(prop?.value, name, [...chain, key]);
+    }
+    const outputs = await found.evaluateNode(name);
+    return 'value' in outputs ? outputs.value : Object.values(outputs)[0];
+  }
+
+  const scope: Scope = {
+    path: scopePath,
+    parent: parentScope,
+    getNode: name => nodeMap.get(name),
+    evaluateNode: name => evaluateNode(name),
+    resolve
+  };
+
+  /**
    * Recursively evaluate a node and return all its outputs.
    * Fully async to support async node implementations.
    */
@@ -105,6 +193,11 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
       // Get the port name from the portName property
       const portNameProp = node.props?.find(p => p.name === 'portName');
       const inputName = (portNameProp?.value as string) || nodeName;
+      // A wired input whose arm was not taken stays dark, default or not, as it would in the flat graph.
+      if (absent?.has(inputName)) {
+        cache.set(nodeName, {});
+        return {};
+      }
       // Check external inputs first, then fall back to node's default prop
       let value = inputs[inputName];
       if (value === undefined) {
@@ -120,7 +213,10 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
       // Get the prop name from the propName property
       const propNameProp = node.props?.find(p => p.name === 'propName');
       const propName = (propNameProp?.value as string) || nodeName;
-      const value = props[propName];
+      let value = props[propName];
+      if (value === undefined) {
+        value = node.props?.find(p => p.name === 'default')?.value;
+      }
       const result = { value };
       cache.set(nodeName, result);
       return result;
@@ -134,6 +230,10 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
       if (edges.length > 0) {
         const edge = edges[0];
         const upstreamOutputs = await evaluateNode(edge.src.node);
+        if (!(edge.src.port in upstreamOutputs)) {
+          cache.set(nodeName, {});
+          return {};
+        }
         value = upstreamOutputs[edge.src.port];
       }
       const result = { value };
@@ -142,59 +242,61 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
     }
 
     // Handle subnet nodes (type: 'subnet' with inline nodes/edges)
-    if (node.type === 'subnet' && node.nodes && node.edges) {
+    if (node.type === 'subnet' && node.nodes) {
+      // The interface is derived from the boundary nodes inside the subnet.
+      const derived = derivePorts(node);
+      const inputPorts = node.inputs ?? derived.inputs;
+      const outputPorts = node.outputs ?? derived.outputs;
+
       // Collect inputs for the subnet by evaluating upstream nodes
       const subnetInputs: Record<string, any> = {};
+      const absentInputs = new Set<string>();
       const subnetPortEdges = edgesByDst.get(nodeName);
       
-      if (node.inputs && subnetPortEdges) {
-        for (const inputPort of node.inputs) {
+      if (subnetPortEdges) {
+        for (const inputPort of inputPorts) {
           const edges = subnetPortEdges.get(inputPort.name) ?? [];
           if (edges.length > 0) {
             const edge = edges[0];
             const upstreamOutputs = await evaluateNode(edge.src.node);
-            subnetInputs[inputPort.name] = upstreamOutputs[edge.src.port];
+            if (edge.src.port in upstreamOutputs) {
+              subnetInputs[inputPort.name] = upstreamOutputs[edge.src.port];
+            } else {
+              absentInputs.add(inputPort.name);
+            }
           }
         }
       }
       
-      // Find the output boundary nodes in the subnet
+      // Promoted parameters: the value set on the subnet node, else the graphProp's default.
+      const subnetProps: Record<string, any> = {};
+      for (const propDef of derivePropDefinitions(node)) {
+        const instanceProp = node.props?.find(p => p.name === propDef.name);
+        if (instanceProp !== undefined && instanceProp.value !== undefined) {
+          subnetProps[propDef.name] = await resolve(instanceProp.value, nodeName);
+        }
+      }
+
+      // One evaluation of the inner graph serves every output port.
+      const pull = openGraph(
+        { name: `${nodeName}_subnet`, context: graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
+        { definitions, inputs: subnetInputs, props: subnetProps, absent: absentInputs },
+        assetPath,
+        [...scopePath, nodeName],
+        scope
+      );
       const subnetOutputs: Record<string, any> = {};
-      
-      if (node.outputs) {
-        for (const outputPort of node.outputs) {
-          // Find the graphOutput boundary node by matching portName property
-          const outputBoundaryNode = node.nodes.find(n => {
-            if (n.type !== 'graphOutput') return false;
-            const portNameProp = n.props?.find(p => p.name === 'portName');
-            return (portNameProp?.value as string) === outputPort.name;
-          });
-          
-          if (!outputBoundaryNode) {
-            throw new Error(`Output boundary node not found for port: ${outputPort.name}`);
-          }
-          
-          // Recursively evaluate the subnet's internal graph
-          const subnetResult = await evaluateGraph(
-            {
-              name: `${nodeName}_subnet`,
-              context: graphContext || undefined,
-              nodes: node.nodes,
-              edges: node.edges
-            },
-            {
-              definitions,
-              outputNode: outputBoundaryNode.name,
-              outputPort: 'value',
-              inputs: subnetInputs
-            },
-            assetPath
-          );
-          
-          subnetOutputs[outputPort.name] = subnetResult;
+      for (const outputPort of outputPorts) {
+        const outputBoundaryNode = node.nodes.find(n =>
+          n.type === 'graphOutput' && n.props?.find(p => p.name === 'portName')?.value === outputPort.name
+        );
+        if (!outputBoundaryNode) {
+          throw new Error(`Output boundary node not found for port: ${outputPort.name}`);
         }
+        const result = await pull(outputBoundaryNode.name);
+        if ('value' in result) subnetOutputs[outputPort.name] = result.value;
       }
-      
+
       cache.set(nodeName, subnetOutputs);
       return subnetOutputs;
     }
@@ -282,7 +384,7 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
       for (const propDef of definition.props) {
         const instanceProp = node.props?.find(p => p.name === propDef.name);
         if (instanceProp !== undefined && instanceProp.value !== undefined) {
-          nodeProps[propDef.name] = instanceProp.value;
+          nodeProps[propDef.name] = await resolve(instanceProp.value, nodeName);
         } else if (propDef.default !== undefined) {
           nodeProps[propDef.name] = propDef.default;
         }
@@ -296,21 +398,17 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
       }
       const assetGraph = definition.graph;
 
-      // Find all output boundary nodes in the asset's graph
+      // One evaluation of the asset's graph serves every output port.
+      const pull = openGraph(
+        { name: `${nodeName}_asset`, context: assetGraph.context, nodes: assetGraph.nodes, edges: assetGraph.edges },
+        { definitions, inputs: nodeInputs, props: nodeProps },
+        [...assetPath, key]
+      );
       const assetOutputs: Record<string, any> = {};
-      const outputBoundaryNodes = assetGraph.nodes.filter(n => n.type === 'graphOutput');
-
-      for (const outputBoundaryNode of outputBoundaryNodes) {
+      for (const outputBoundaryNode of assetGraph.nodes.filter(n => n.type === 'graphOutput')) {
         const portNameProp = outputBoundaryNode.props?.find(p => p.name === 'portName');
-        const portName = (portNameProp?.value as string) || outputBoundaryNode.name;
-
-        const result = await evaluateGraph(
-          { name: `${nodeName}_asset`, context: assetGraph.context, nodes: assetGraph.nodes, edges: assetGraph.edges },
-          { definitions, outputNode: outputBoundaryNode.name, outputPort: 'value', inputs: nodeInputs, props: nodeProps },
-          [...assetPath, key]
-        );
-
-        assetOutputs[portName] = result;
+        const result = await pull(outputBoundaryNode.name);
+        if ('value' in result) assetOutputs[(portNameProp?.value as string) || outputBoundaryNode.name] = result.value;
       }
 
       cache.set(nodeName, assetOutputs);
@@ -328,7 +426,5 @@ async function evaluateGraph(graph: Graph, options: EvaluateOptions, assetPath: 
     return outputs;
   }
 
-  // Evaluate starting from the output node
-  const outputs = await evaluateNode(outputNode);
-  return outputs[outputPort];
+  return evaluateNode;
 }

@@ -1,6 +1,8 @@
+import { derivePorts, derivePropDefinitions } from '@fbp/spec';
 import type { Edge, Graph, Node, NodeDefinition } from '@fbp/types';
 
 import { findCycle, formatCycle } from './cycles';
+import { refEdges } from './evaluate';
 import type { NodeDefinitionWithImpl } from './types';
 
 /**
@@ -131,14 +133,14 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
   // contains itself is reported instead of recursed into forever.
   const assetStack: { key: string; node: string }[] = [];
 
-  const visit = (g: Graph, pathPrefix: string): void => {
+  const visit = (g: Graph, pathPrefix: string, scope: string[] = []): void => {
     // Definitions can be embedded per-graph (digital assets carry their own).
     registerDefs(g.definitions);
 
     const graphContext = g.context || '';
     const connected = connectedPorts(g.edges ?? []);
 
-    const cycle = findCycle((g.nodes ?? []).map(n => n.name), g.edges ?? []);
+    const cycle = findCycle((g.nodes ?? []).map(n => n.name), [...(g.edges ?? []), ...refEdges(g.nodes ?? [], scope)]);
     if (cycle) {
       const path = cycle.map(name => qualify(pathPrefix, name));
       errors.push({
@@ -157,8 +159,13 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
 
       // Inline subnet: validate against its declared interface, then recurse.
       if (node.type === 'subnet' && node.nodes) {
-        for (const port of node.inputs ?? []) {
-          if (port.optional === true || port.multi === true) continue;
+        const defaulted = new Set(
+          node.nodes
+            .filter(n => n.type === 'graphInput' && nodeHasProp(n, 'default'))
+            .map(n => (n.props.find(p => p.name === 'portName')?.value as string) ?? n.name)
+        );
+        for (const port of node.inputs ?? derivePorts(node).inputs) {
+          if (port.optional === true || port.multi === true || defaulted.has(port.name)) continue;
           if (!nodeConnected.has(port.name)) {
             errors.push({
               code: 'MISSING_REQUIRED_INPUT',
@@ -168,9 +175,21 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
             });
           }
         }
+        for (const prop of derivePropDefinitions(node)) {
+          if (prop.required !== true || prop.default !== undefined) continue;
+          if (!nodeHasProp(node, prop.name)) {
+            errors.push({
+              code: 'MISSING_REQUIRED_PROP',
+              node: qualifiedName,
+              prop: prop.name,
+              message: `Required prop "${prop.name}" of subnet "${qualifiedName}" is not set`,
+            });
+          }
+        }
         visit(
           { name: `${node.name}_subnet`, context: graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
-          qualifiedName
+          qualifiedName,
+          [...scope, node.name]
         );
         continue;
       }

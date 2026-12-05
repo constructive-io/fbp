@@ -17,7 +17,7 @@ export interface Ref {
 }
 export interface Prop {
   name: string;
-  type: string;
+  type?: string;
   value?: Ref | any;
   description?: string;
 }

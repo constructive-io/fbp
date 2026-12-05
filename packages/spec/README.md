@@ -62,6 +62,86 @@ Boundary nodes use a **property-based approach** that separates the tree key (st
 - The port/prop name is stored as a property, allowing flexible renaming without moving the node
 - Clean separation between tree structure and semantic meaning
 
+### Subnets and Promoted Parameters
+
+A subnet is a node (type `subnet`) with child `nodes` and its own `edges`. Nothing about its interface is stored on it: `derivePorts` and `derivePropDefinitions` read it from the boundary nodes inside.
+
+A **promoted parameter** is a `graphProp` inside the subnet. Besides `propName`, `dataType` and `default` it may carry `options`, `schema` (e.g. `minimum` / `maximum`), `required`, and the form metadata `label`, `description`, `group`, `order` and `row`. An inner node takes the parameter by reference, and the value set from outside is an ordinary prop on the subnet node, stored only when it differs from the default:
+
+```json
+{
+  "name": "pricing",
+  "type": "subnet",
+  "props": [{ "name": "rate", "value": 0.5 }],
+  "nodes": [
+    { "name": "prop_rate", "type": "graphProp", "props": [
+      { "name": "propName", "value": "rate" },
+      { "name": "dataType", "value": "number" },
+      { "name": "default", "value": 0.2 },
+      { "name": "schema", "value": { "minimum": 0, "maximum": 1 } },
+      { "name": "label", "value": "Tax rate" }
+    ] },
+    { "name": "rate", "type": "const:number", "props": [
+      { "name": "value", "value": { "ref": "./prop_rate" } }
+    ] }
+  ],
+  "edges": []
+}
+```
+
+A subnet nested in another promotes again one level up: the inner subnet's `rate` prop refers to a `graphProp` of the outer one.
+
+```typescript
+import {
+  createSubnet, promoteParam, unpromoteParam, derivePorts, derivePropDefinitions,
+  subnetToDefinition, paramsSchema, paramsLayout, paramValues, setParam, getNode
+} from '@fbp/spec';
+
+// Collapse nodes into a subnet; wires crossing the selection become ports
+let graph = createSubnet(flat, '/', 'pricing', ['rate', 'calc', 'total']);
+
+// Promote the inner node's prop; its definition and current value come along
+graph = promoteParam(graph, '/pricing/rate', 'value', {
+  definition: { name: 'value', type: 'number', schema: { minimum: 0, maximum: 1 } },
+  as: 'rate', label: 'Tax rate', group: 'Tax'
+});
+
+const subnet = getNode(graph, '/pricing');
+derivePorts(subnet);                    // { inputs: [{ name: 'a' }], outputs: [{ name: 'sum' }] }
+const defs = derivePropDefinitions(subnet); // [{ name: 'rate', type: 'number', default: 0.2, ... }]
+
+graph = setParam(graph, '/pricing', defs[0], 0.5);  // validated, stored only if not the default
+graph = unpromoteParam(graph, '/pricing', 'rate');  // inner node keeps 0.5
+
+// A finished subnet becomes a reusable node definition (digital asset)
+const definition = subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' });
+```
+
+#### Parameter panels
+
+A parameter panel is a form over a node's `PropDef[]`. `paramsSchema(defs)` is its data schema (a JSON Schema, with the panel hints under `x-ui` for `json-schema-to-blocks`) and `paramsLayout(defs)` its UI schema: each `group` is a section, and parameters of a section sharing a `row` sit side by side.
+
+| Stored on the `graphProp` | Data schema (`paramsSchema`) | UI schema (`paramsLayout`) |
+|---|---|---|
+| `propName`, `dataType` | property name, `type` | field |
+| `default`, `options`, `schema`, `required` | `default`, `enum`, `minimum` / `maximum` ..., `required` | |
+| `label`, `description` | `title`, `description`, `x-ui.label` | |
+| `group` | `x-ui.props.group` | section title |
+| `row` | `x-ui.props.row` | fields on one row |
+| `order` | `x-ui.order` | position |
+
+```typescript
+paramsLayout(defs);
+// { sections: [
+//   { title: 'Name', rows: [['title'], ['firstName', 'lastName']] },
+//   { title: 'Details', rows: [['age']] },
+//   { rows: [['notes']] }
+// ] }
+
+paramValues(node, defs);            // stored props over defaults
+setParam(graph, '/contact', def, value);
+```
+
 ### Path-Based Identity
 
 Nodes are identified by their path from the root:
@@ -150,14 +230,18 @@ A property value on a node instance.
 ```typescript
 interface PropValue {
   name: string;               // Property name
-  value?: any;                // The value (any JSON value)
-  ref?: boolean;              // If true, value is a reference path
+  type?: string;              // Optional data type shorthand
+  value?: any;                // Any JSON value, or a Ref
+}
+
+interface Ref {
+  ref: string;                // Path of the node the value comes from
 }
 ```
 
 **Required fields:** `name`
 
-**References:** When `ref: true`, the `value` is interpreted as a path reference that resolves at runtime.
+**References:** A value of `{ ref: '<path>' }` takes the value of another node. The path is absolute (`/pricing/prop_rate`) or relative to the scope of the node holding the prop (`./prop_rate` is a sibling, `../prop_rate` is one scope up). A `.prop` suffix names one prop of the target (`/camera.focus`). Relative references survive their subnet being renamed, moved or reused; `renameNode` and `moveNode` rewrite the references that point at the node they change.
 
 ### NodeMeta
 

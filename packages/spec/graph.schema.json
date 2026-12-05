@@ -41,17 +41,27 @@
       "additionalProperties": false
     },
 
+    "Ref": {
+      "type": "object",
+      "description": "A reference to another node's value, by path. Absolute ('/pricing/prop_rate') or relative to the scope of the node that holds it ('./prop_rate' is a sibling, '../prop_rate' is in the parent scope). A '.prop' suffix names one property of the node ('/workspace.focus').",
+      "properties": {
+        "ref": { "type": "string", "minLength": 1 }
+      },
+      "required": ["ref"],
+      "additionalProperties": false
+    },
+
     "PropValue": {
       "type": "object",
-      "description": "A property value on a node instance.",
+      "description": "A property value on a node instance. Only values that differ from the definition's default are stored.",
       "properties": {
         "name": { "type": "string", "minLength": 1 },
-        "value": {
-          "description": "The property value (any JSON value)."
+        "type": {
+          "type": "string",
+          "description": "Optional data type shorthand of the stored value."
         },
-        "ref": {
-          "type": "boolean",
-          "description": "If true, value is a reference path to another property."
+        "value": {
+          "description": "The property value: any JSON value, or a Ref ({ \"ref\": \"<path>\" }) to take the value from another node. A parameter promoted to a subnet refers to the subnet's graphProp boundary node this way."
         }
       },
       "required": ["name"],
@@ -138,6 +148,7 @@
         "type": { "type": "string", "description": "Data type shorthand (e.g., 'string', 'number', 'boolean', 'json', 'any', 'Element', 'signal')." },
         "schema": { "type": "object", "description": "Optional JSON Schema for structured type validation. Use when the simple type string is insufficient (e.g., typed object shapes, enums, unions)." },
         "multi": { "type": "boolean", "description": "If true, accepts multiple connections." },
+        "optional": { "type": "boolean", "description": "If true, the port does not need a connection." },
         "description": { "type": "string" }
       },
       "required": ["name"],
@@ -153,6 +164,10 @@
         "schema": { "type": "object", "description": "Optional JSON Schema for structured type validation." },
         "default": { "description": "Default value." },
         "description": { "type": "string" },
+        "label": { "type": "string", "description": "Name shown in a parameter panel. Defaults to the property name." },
+        "group": { "type": "string", "description": "Section of the parameter panel this property is shown in." },
+        "order": { "type": "number", "description": "Position in the parameter panel, lowest first." },
+        "row": { "type": "string", "description": "Properties in the same group with the same row are laid out side by side on one line of the parameter panel." },
         "required": { "type": "boolean", "description": "If true, instances must set this property." },
         "options": {
           "type": "array",
@@ -218,7 +233,9 @@
   },
 
   "x-spec-rules": [
-    "Boundary nodes ARE the interface: Nodes with kind='graphInput', 'graphOutput', or 'graphProp' define the graph's ports. The port/prop name is stored in the portName/propName property.",
+    "Boundary nodes ARE the interface: Nodes with type 'graphInput', 'graphOutput', or 'graphProp' define the ports and parameters of the scope that holds them (the graph, a subnet, or a digital asset). The port/prop name is stored in the portName/propName property; dataType, default, options, schema, label, description, group, order, row and required describe it.",
+    "Subnets: A node with child nodes is a subnet (type 'subnet'). Its ports and parameters are never stored on it; they are derived from its boundary nodes.",
+    "Promoted parameters: A graphProp boundary node is a parameter of its subnet. An inner node takes it by reference ({ ref: './<graphProp node>' }). The value set from outside is an ordinary prop on the subnet node named by propName, stored only when it differs from the default.",
     "Edges are per-scope: Each node with children stores its own edges array.",
     "Paths: Node identity is path-based (e.g., '/subnet1/nested/myNode'). Root is '/'.",
     "Minimal storage: Only store what's needed to reconstruct the graph. Derived data is computed at runtime."
