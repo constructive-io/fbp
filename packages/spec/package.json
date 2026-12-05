@@ -36,6 +36,7 @@
     "spec"
   ],
   "dependencies": {
+    "@fbp/tree": "workspace:*",
     "schema-typescript": "^0.14.4"
   },
   "devDependencies": {
