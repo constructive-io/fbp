@@ -27,22 +27,22 @@ The canonical form of a record is its JSON encoded with the JSON Canonicalizatio
 | `definitions` | by `context`, `category`, `name` | one definition per identity |
 | absent vs empty | empty arrays and `undefined` members are omitted | one spelling per meaning |
 
-`meta` (position, colour, notes) is stored and versioned but is not part of a content hash: moving a node on the canvas does not change what the graph computes or renders.
+Everything stored is hashed, `meta` (position, colour, notes) included: a saved change such as moving a node is a change of content and becomes its own version. Anything that should not be versioned (selection, viewport, open tabs) is editor state and stays out of the stored graph.
 
 ### 1.3 Per-node hashes
 
 The digest is SHA-256 over the UTF-8 bytes of the canonical form, written as lowercase hex.
 
-- **Leaf node:** hash of `{ name, type, context?, props? }`.
-- **Subnet node:** hash of `{ name, type, context?, props?, children, edges }`, where `children` is the list of child node hashes in name order and `edges` are the scope's edges as stored. A subnet's hash therefore changes when anything inside it changes, and an unchanged subtree keeps its hash.
+- **Leaf node:** hash of `{ name, type, context?, props?, meta? }`.
+- **Subnet node:** hash of `{ name, type, context?, props?, meta?, children, edges }`, where `children` is the list of child node hashes in name order and `edges` are the scope's edges as stored. A subnet's hash therefore changes when anything inside it changes, and an unchanged subtree keeps its hash.
 - **Definition:** hash of `{ context, category, name, inputs?, outputs?, props?, graph }`, where `graph` is the hash of its inner graph computed as a root.
-- **Graph (root):** hash of `{ name?, context?, children, edges, definitions }`, with `definitions` the definition hashes in canonical order.
+- **Graph (root):** hash of `{ name?, context?, meta?, children, edges, definitions }`, with `definitions` the definition hashes in canonical order.
 
 An instance of a definition is a leaf: its record holds only its `type` and its own `props`. The definition body is hashed once, in the graph's `definitions`, not once per instance. So:
 
 - two instances with the same props have records that differ only by `name`;
 - a subnet converted with `defineSubnet` and turned back with `instanceToSubnet` gives the same definition hash when converted again (covered by a test in `@fbp/spec`);
-- a node's hash is not a render-cache key by itself: what an unchanged instance renders also depends on its definition's hash and on the contexts above it.
+- a node's hash is not a render-cache key by itself: what an unchanged instance renders also depends on its definition's hash and on the contexts above it, and a `meta`-only change alters the hash without altering what is computed or drawn.
 
 This is a tree of hashes: comparing two versions walks only the subtrees whose hashes differ.
 
