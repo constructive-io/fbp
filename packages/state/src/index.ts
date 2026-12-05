@@ -49,11 +49,11 @@ export function createStore<T extends TreeNode>(initial: T, options: StoreOption
   const same = (a: TreeNode | undefined, b: TreeNode | undefined) =>
     a === b || (!!a && !!b && hasher.hashOf(a) === hasher.hashOf(b));
 
-  /** `to`, with every untracked subtree as it is in `from`. */
+  /** `to`, with every untracked subtree as it is in `from`, where both have a place for it. */
   const carry = (from: T, to: T): T =>
     untracked.reduce((next, path) => {
       const parent = path.slice(0, path.lastIndexOf('/')) || '/';
-      return nodeAt(next, parent) ? setAt(next, path, nodeAt(from, path)) : next;
+      return nodeAt(next, parent) && nodeAt(from, parent) ? setAt(next, path, nodeAt(from, path)) : next;
     }, to);
 
   function commit(before: T, history: boolean) {

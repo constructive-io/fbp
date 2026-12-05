@@ -77,6 +77,16 @@ describe('store', () => {
     expect(seen).toEqual([[true, false], [false, true], [true, false]]);
   });
 
+  it('brings back untracked nodes under a parent that undo removed', () => {
+    const store = createStore(tree(), { untracked: ['/panel/view'] });
+    store.set('/panel', { nodes: [] });
+    store.set('/panel/view', { zoom: 2 });
+    store.undo();
+    expect(store.get('/panel')).toBeUndefined();
+    store.redo();
+    expect(store.get('/panel/view')).toMatchObject({ zoom: 2 });
+  });
+
   it('keeps a limited number of undo steps', () => {
     const store = createStore(tree(), { limit: 2 });
     for (const value of [4, 5, 6]) store.set('/graph/price', { value });
