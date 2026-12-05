@@ -51,6 +51,16 @@
       "additionalProperties": false
     },
 
+    "Literal": {
+      "type": "object",
+      "description": "A JSON value taken verbatim: it is never read as a Ref and never unwrapped a second time. Stores a value that is itself shaped like { \"ref\": ... } or { \"literal\": ... }.",
+      "properties": {
+        "literal": {}
+      },
+      "required": ["literal"],
+      "additionalProperties": false
+    },
+
     "PropValue": {
       "type": "object",
       "description": "A property value on a node instance. Only values that differ from the definition's default are stored.",
@@ -61,7 +71,7 @@
           "description": "Optional data type shorthand of the stored value."
         },
         "value": {
-          "description": "The property value: any JSON value, or a Ref ({ \"ref\": \"<path>\" }) to take the value from another node. A parameter promoted to a subnet refers to the subnet's graphProp boundary node this way."
+          "description": "The property value: any JSON value, or a Ref ({ \"ref\": \"<path>\" }) to take the value from another node, or a Literal ({ \"literal\": <json> }) for JSON taken verbatim. A parameter promoted to a subnet refers to the subnet's graphProp boundary node this way."
         }
       },
       "required": ["name"],

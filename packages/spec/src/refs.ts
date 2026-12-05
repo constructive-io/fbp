@@ -5,10 +5,14 @@
  * The path is absolute ('/pricing/prop_rate') or relative to the scope of the
  * node that holds the prop ('./prop_rate' is a sibling, '../prop_rate' is one
  * scope up). A '.prop' suffix names one prop of the target ('/camera.focus').
+ *
+ * A value of `{ literal: <json> }` is that JSON, verbatim: it is never read as
+ * a reference or unwrapped a second time. It is how a value that is itself
+ * shaped like `{ ref }` or `{ literal }` is stored.
  */
 
 import { joinPath, parsePath } from './path';
-import type { Graph, Node, Ref } from './types';
+import type { Graph, Literal, Node, Ref } from './types';
 
 /** A reference split into the node it points at and, optionally, one of its props. */
 export interface RefTarget {
@@ -38,6 +42,26 @@ export function isRef(value: unknown): value is Ref {
     typeof (value as Ref).ref === 'string' &&
     Object.keys(value).length === 1
   );
+}
+
+export function isLiteral(value: unknown): value is Literal {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'literal' in value &&
+    Object.keys(value).length === 1
+  );
+}
+
+/** The JSON a stored value stands for, when it is not a reference: a `{ literal }` gives its content. */
+export function plainValue(value: unknown): any {
+  return isLiteral(value) ? value.literal : value;
+}
+
+/** The stored form of a JSON value: wrapped in `{ literal }` when it would otherwise read as a reference or a literal. */
+export function storedValue(value: unknown): any {
+  return isRef(value) || isLiteral(value) ? { literal: value } : value;
 }
 
 /** Split a reference into its node path and optional '.prop' suffix. */

@@ -285,6 +285,8 @@ interface Ref {
 
 **References:** A value of `{ ref: '<path>' }` takes the value of another node. The path is absolute (`/pricing/prop_rate`) or relative to the scope of the node holding the prop (`./prop_rate` is a sibling, `../prop_rate` is one scope up). A `.prop` suffix names one prop of the target (`/camera.focus`). Relative references survive their subnet being renamed, moved or reused; `renameNode` and `moveNode` rewrite the references that point at the node they change.
 
+**Literals:** A value of `{ literal: <json> }` is that JSON, verbatim. It is never read as a reference and never unwrapped twice, so `{ literal: { ref: 'body' } }` is the object `{ ref: 'body' }` and `{ literal: { literal: 1 } }` is `{ literal: 1 }`. Only a value whose single key is `ref` (a string) or `literal` needs it; every other value is stored as it is. `storedValue(json)` wraps exactly those, `plainValue(stored)` unwraps, and validation and the evaluator see the content. A definition's `default` is plain JSON, never wrapped. `paramValues(node, defs)` gives values in stored form, so what a panel reads it can pass back to `setParam` unchanged; `paramValues(node, defs, resolve)` gives what the node receives. The content hash covers the stored form.
+
 ### NodeMeta
 
 Position and metadata for visual layout.
@@ -358,7 +360,7 @@ These rules define the semantics of the storage format:
 
 Boundary nodes (nodes with type `core:graphInput`, `core:graphOutput`, or `core:graphProp`) define a subnet's ports. There are no separate `inputs/outputs/props` arrays in the storage format.
 
-**Derivation:** At runtime, iterate over a scope's nodes and extract those with boundary types. The port/prop name is read from the `portName` or `propName` property.
+**Derivation:** At runtime, iterate over a scope's nodes and extract those with boundary types. The port/prop name is the `portName` or `propName` property when set, else the boundary node's own name (`boundaryName`). The evaluator, validation and `derivePorts` all use this one rule.
 
 ### Rule 2: Edges are Per-Scope
 

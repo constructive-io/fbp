@@ -14,7 +14,7 @@
  */
 
 import { updateNodeAtPath } from './api';
-import { isRef } from './refs';
+import { isRef, plainValue, storedValue } from './refs';
 import type { NodeLike } from './subnet';
 import type { Graph, PropDef, Ref } from './types';
 
@@ -121,8 +121,10 @@ export function paramsLayout(defs: readonly PropDef[]): ParamsLayout {
 
 /**
  * The values a parameter panel shows for a node: the stored prop, else the
- * definition's default. A referenced value is passed through `resolve`, or
- * returned as the reference itself when no resolver is given.
+ * definition's default. With `resolve`, the values are what the node receives:
+ * a reference is resolved and a `{ literal }` gives its content. Without it,
+ * they are in stored form (a reference or `{ literal }` as stored), so a
+ * value read here and passed back to `setParam` is stored unchanged.
  */
 export function paramValues(
   node: Pick<NodeLike, 'props'>,
@@ -132,7 +134,9 @@ export function paramValues(
   const values: Record<string, any> = {};
   for (const def of defs) {
     const stored = node.props?.find(p => p.name === def.name)?.value;
-    const value = stored === undefined ? def.default : isRef(stored) && resolve ? resolve(stored) : stored;
+    const value = !resolve
+      ? stored === undefined ? storedValue(def.default) : stored
+      : stored === undefined ? def.default : isRef(stored) ? resolve(stored) : plainValue(stored);
     if (value !== undefined) values[def.name] = value;
   }
   return values;
@@ -141,6 +145,7 @@ export function paramValues(
 /** Why a value does not fit a parameter, or null when it fits. References always fit. */
 export function checkParam(def: PropDef, value: unknown): string | null {
   if (value === undefined || isRef(value)) return null;
+  value = plainValue(value);
   const type = def.type === undefined ? undefined : JSON_TYPES[def.type];
   const actual = Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;
   if (type === 'integer' ? !Number.isInteger(value) : type !== undefined && actual !== type) {
@@ -177,14 +182,15 @@ function canonical(value: unknown): string {
 }
 
 /**
- * Set one parameter of a node from its panel. The value is checked against the
+ * Set one parameter of a node from its panel. The value is in stored form (a
+ * reference, a `{ literal }`, or any other JSON). It is checked against the
  * definition, and stored only when it differs from the default, so a node
  * left at its defaults stores no props. `undefined` resets the parameter.
  */
 export function setParam<G extends Graph>(graph: G, nodePath: string, def: PropDef, value: unknown): G {
   const problem = checkParam(def, value);
   if (problem) throw new Error(problem);
-  const isDefault = value === undefined || canonical(value) === canonical(def.default);
+  const isDefault = value === undefined || canonical(value) === canonical(storedValue(def.default));
   return updateNodeAtPath(graph, nodePath, node => {
     const others = (node.props ?? []).filter(p => p.name !== def.name);
     const props = isDefault ? others : [...others, { name: def.name, value }];

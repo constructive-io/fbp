@@ -1,6 +1,6 @@
 import {
-  checkTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, hoistDefinitions, isBoundaryType,
-  isNodeType, SUBNET, typeKey
+  boundaryName, checkTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, hoistDefinitions, isBoundaryType,
+  isNodeType, plainValue, SUBNET, typeKey
 } from '@fbp/spec';
 import type { Edge, Graph, Node, NodeDefinition } from '@fbp/spec';
 
@@ -64,8 +64,8 @@ function connectedPorts(edges: Edge[]): Map<string, Set<string>> {
 }
 
 function nodeHasProp(node: Node, propName: string): boolean {
-  const p = node.props?.find(pr => pr.name === propName);
-  return p !== undefined && p.value !== undefined && p.value !== null;
+  const value = plainValue(node.props?.find(pr => pr.name === propName)?.value);
+  return value !== undefined && value !== null;
 }
 
 /**
@@ -160,7 +160,7 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
         const defaulted = new Set(
           children
             .filter(n => n.type === GRAPH_INPUT && nodeHasProp(n, 'default'))
-            .map(n => (n.props.find(p => p.name === 'portName')?.value as string) ?? n.name)
+            .map(boundaryName)
         );
         for (const port of derivePorts(node).inputs) {
           if (port.optional === true || port.multi === true || defaulted.has(port.name)) continue;
