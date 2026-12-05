@@ -1,28 +1,21 @@
-import type { Edge, Graph, Node, NodeDefinition,Prop } from '@fbp/types';
+import { definitionType, isNodeType, parseType, structuralDefinitions, SUBNET } from '@fbp/spec';
+import type { Edge, Graph, Node, NodeDefinition,PropValue } from '@fbp/spec';
 import React, { createContext, ReactNode,useCallback, useContext, useReducer } from 'react';
 
 import { BOUNDARY_NODE_KINDS, isBoundaryNodeKind } from '../types';
 import {
   cwdToPath,
-  ensureDerivedPorts,
   getEdgeId,
   getEdgesAtScope,
   getNodesAtScope,
   isRootCwd,
-  migrateLegacyGraph,
   updateEdgesAtScope,
   updateNodesAtScope,
 } from '../utils/graphTransform';
 
-/**
- * Canonical key for a NodeDefinition.
- * Boundary nodes are keyed by name alone (e.g. 'graphInput');
- * everything else uses 'category:name' (e.g. 'email:send').
- * The colon separates category from name; slash is reserved for optional sub-routes.
- */
-export function defKey(d: { name: string; category?: string }): string {
-  if (isBoundaryNodeKind(d.name)) return d.name;
-  return d.category ? `${d.category}:${d.name}` : d.name;
+/** The node type a definition is used by: `category:name`. */
+export function defKey(d: { name: string; category: string }): string {
+  return definitionType(d);
 }
 
 /**
@@ -31,8 +24,7 @@ export function defKey(d: { name: string; category?: string }): string {
  * Scans existing names to find the highest N and increments.
  */
 export function nextNodeName(nodeType: string, existingNames: string[]): string {
-  const sep = nodeType.includes(':') ? ':' : nodeType.includes('/') ? '/' : null;
-  const base = sep ? nodeType.split(sep).pop()! : nodeType;
+  const base = parseType(nodeType).name;
   const pattern = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\d+)$`);
   let max = 0;
   for (const name of existingNames) {
@@ -45,31 +37,8 @@ export function nextNodeName(nodeType: string, existingNames: string[]): string 
   return `${base}${max + 1}`;
 }
 
-// Built-in definitions for boundary node kinds
-// These ensure graphInput/graphOutput/graphProp nodes render their ports
-const BOUNDARY_NODE_DEFINITIONS: NodeDefinition[] = [
-  {
-    context: 'core',
-    name: BOUNDARY_NODE_KINDS.input, // 'graphInput'
-    category: 'graph',
-    inputs: [],
-    outputs: [{ name: 'value', type: 'any' }],
-  },
-  {
-    context: 'core',
-    name: BOUNDARY_NODE_KINDS.output, // 'graphOutput'
-    category: 'graph',
-    inputs: [{ name: 'value', type: 'any' }],
-    outputs: [{ name: 'value', type: 'any' }],
-  },
-  {
-    context: 'core',
-    name: BOUNDARY_NODE_KINDS.prop, // 'graphProp'
-    category: 'graph',
-    inputs: [],
-    outputs: [{ name: 'value', type: 'any' }],
-  },
-];
+// The structural types, so boundary nodes render their ports
+const BOUNDARY_NODE_DEFINITIONS: NodeDefinition[] = structuralDefinitions('js').filter(d => isBoundaryNodeKind(definitionType(d)));
 
 // Re-export getEdgeId for backward compatibility
 export { getEdgeId } from '../utils/graphTransform';
@@ -97,8 +66,8 @@ function getNodeHeight(node: Node, definition?: NodeDefinition): number {
     inputCount = (node.nodes || []).filter(n => n.type === BOUNDARY_NODE_KINDS.input).length;
     outputCount = (node.nodes || []).filter(n => n.type === BOUNDARY_NODE_KINDS.output).length;
   } else {
-    inputCount = (node.inputs || definition?.inputs || []).length;
-    outputCount = (node.outputs || definition?.outputs || []).length;
+    inputCount = (definition?.inputs || []).length;
+    outputCount = (definition?.outputs || []).length;
   }
 
   const portRows = Math.max(inputCount, outputCount, 1);
@@ -297,8 +266,7 @@ function autoLayoutNodes(nodes: Node[], edges: Edge[]): Node[] {
 function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditorState {
   switch (action.type) {
   case 'SET_GRAPH': {
-    // Migrate legacy graphs and ensure derived ports
-    const migratedGraph = migrateLegacyGraph(action.graph);
+    const migratedGraph = action.graph;
     return {
       ...state,
       graph: migratedGraph,
@@ -351,7 +319,6 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
       
     // Derive ports from boundary nodes (single source of truth)
     // This replaces the old dual-sync logic - ports are now always derived
-    newGraph = ensureDerivedPorts(newGraph);
       
     return { ...state, graph: newGraph };
   }
@@ -378,7 +345,6 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
       
     // Derive ports from remaining boundary nodes (single source of truth)
     // This replaces the old dual-sync logic - ports are now always derived
-    newGraph = ensureDerivedPorts(newGraph);
       
     return {
       ...state,
@@ -410,7 +376,7 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
         if (n.name !== action.nodeId) return n;
         const props = n.props || [];
         const existingIdx = props.findIndex(p => p.name === action.propName);
-        const newProp: Prop = { name: action.propName, type: typeof action.value as string, value: action.value };
+        const newProp: PropValue = { name: action.propName, type: typeof action.value as string, value: action.value };
         const newProps = existingIdx >= 0
           ? props.map((p, i) => i === existingIdx ? newProp : p)
           : [...props, newProp];
@@ -580,7 +546,7 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
     const subnetExternalEdges: Edge[] = [];
 
     // Generate unique subnet name
-    const existingSubnets = scopedNodes.filter(n => n.type === 'subnet' || n.name.startsWith('subnet'));
+    const existingSubnets = scopedNodes.filter(n => n.type === SUBNET || n.name.startsWith('subnet'));
     const subnetNumber = existingSubnets.length + 1;
     const subnetName = `subnet${subnetNumber}`;
 
@@ -679,10 +645,8 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
     // Create the subnet node
     const subnetNode: Node = {
       name: subnetName,
-      type: 'subnet',
+      type: SUBNET,
       meta: { x: centerX, y: centerY },
-      inputs: subnetInputs,
-      outputs: subnetOutputs,
       props: subnetProps.map(p => ({ name: p.name, type: p.type, value: undefined as unknown })),
       nodes: layoutedNodes,
       edges: allSubnetEdges
@@ -971,7 +935,6 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
       
     // Derive ports from boundary nodes (single source of truth)
     // This replaces the old dual-sync logic - ports are now always derived
-    newGraph = ensureDerivedPorts(newGraph);
       
     // Update selection if the renamed node was selected
     const newSelection = state.selection.nodeIds.has(oldName)
@@ -1059,8 +1022,7 @@ export function GraphProvider({ children, initialGraph, initialCwd, externalDefi
   nodeStates?: Record<string, NodeExecutionInfo>;
   highlightedNodeId?: string | null;
 }) {
-  // Migrate legacy graphs on initialization to ensure boundary nodes are the source of truth
-  const migratedInitialGraph = initialGraph ? migrateLegacyGraph(initialGraph) : initialState.graph;
+  const migratedInitialGraph = initialGraph ?? initialState.graph;
   
   const [state, dispatch] = useReducer(graphReducer, {
     ...initialState,
@@ -1114,21 +1076,9 @@ export function GraphProvider({ children, initialGraph, initialCwd, externalDefi
     graphRef.current = state.graph;
   }, [state.graph, onGraphChange]);
 
-  const getDefinition = useCallback((type: string) => {
-    const exact = state.definitions.get(type);
-    if (exact) return exact;
-    // Normalize '/' to ':' for legacy graph files that used slash format
-    if (type.includes('/')) {
-      const normalized = state.definitions.get(type.replace(/\//g, ':'));
-      if (normalized) return normalized;
-    }
-    return undefined;
-  }, [state.definitions]);
-  
-  const getShortName = useCallback((type: string) => {
-    const parts = type.split('/');
-    return parts[parts.length - 1];
-  }, []);
+  const getDefinition = useCallback((type: string) => state.definitions.get(type), [state.definitions]);
+
+  const getShortName = useCallback((type: string) => (isNodeType(type) ? parseType(type).name : type), []);
 
   const isChannelReference = useCallback((value: unknown): boolean => {
     if (typeof value !== 'string') return false;

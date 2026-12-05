@@ -1,4 +1,4 @@
-import type { Edge } from '@fbp/types';
+import type { Edge } from '@fbp/spec';
 import React from 'react';
 
 import { useGraph, useNodeStates,useScopedGraph, useSelection } from '../context/GraphContext';

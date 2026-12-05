@@ -7,6 +7,7 @@
  * Path format: "/" for root, "/nodeName" for root-level node, "/parent/child" for nested
  */
 
+import { GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP } from './definitions';
 import { getParentPath, isRootPath, joinPath, parsePath } from './path';
 import { movedPath, rewriteRefs } from './refs';
 import type { Edge, Graph, Node, PortRef,PropValue } from './types';
@@ -403,7 +404,7 @@ export function findNodes(
 
 /**
  * Find all boundary nodes (inputs, outputs, props) at a scope.
- * Uses kind-based detection (node.type === 'graphInput', 'graphOutput', 'graphProp').
+ * A boundary node is found by its type, never by its name.
  * 
  * @param graph - The graph
  * @param scopePath - The scope to search
@@ -416,9 +417,9 @@ export function findBoundaryNodes(graph: Graph, scopePath: string): {
 } {
   const nodes = getNodes(graph, scopePath);
   return {
-    inputs: nodes.filter(n => n.type === 'graphInput'),
-    outputs: nodes.filter(n => n.type === 'graphOutput'),
-    props: nodes.filter(n => n.type === 'graphProp')
+    inputs: nodes.filter(n => n.type === GRAPH_INPUT),
+    outputs: nodes.filter(n => n.type === GRAPH_OUTPUT),
+    props: nodes.filter(n => n.type === GRAPH_PROP)
   };
 }
 

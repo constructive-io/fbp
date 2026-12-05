@@ -1,4 +1,4 @@
-import type { Graph, NodeDefinition } from '@fbp/types';
+import type { Graph, NodeDefinition } from '@fbp/spec';
 import React from 'react';
 
 import type { NodeExecutionInfo } from '../context/GraphContext';

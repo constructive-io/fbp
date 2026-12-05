@@ -18,7 +18,7 @@
     "clean": "makage clean"
   },
   "dependencies": {
-    "@fbp/types": "workspace:*",
+    "@fbp/spec": "workspace:*",
     "@radix-ui/react-context-menu": "^2.2.2",
     "@radix-ui/react-dropdown-menu": "^2.1.2",
     "@radix-ui/react-select": "^2.1.2",

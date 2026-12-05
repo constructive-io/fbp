@@ -19,7 +19,7 @@ pnpm add @fbp/evaluator
 
 ```typescript
 import { evaluate } from '@fbp/evaluator';
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 import type { NodeDefinitionWithImpl } from '@fbp/evaluator';
 
 // Define node implementations
@@ -129,7 +129,7 @@ const mergeDef: NodeDefinitionWithImpl = {
 
 ### Boundary Nodes
 
-Supports `graphInput`, `graphOutput`, and `graphProp` boundary nodes for graph inputs/outputs/props:
+Supports `core:graphInput`, `core:graphOutput`, and `core:graphProp` boundary nodes for graph inputs/outputs/props:
 
 ```typescript
 // Provide external inputs

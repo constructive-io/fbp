@@ -1,4 +1,4 @@
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 import { mathDefinitions } from '../__fixtures__/math-definitions';
 import { evaluate } from '../src/evaluate';
@@ -17,10 +17,10 @@ describe('digital assets', () => {
         name: 'double-internal',
         context: 'js',
         nodes: [
-          { name: 'input_x', type: 'graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
+          { name: 'input_x', type: 'core:graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
           { name: 'two', type: 'const:number', props: [{ name: 'value', type: 'number', value: 2 }] },
           { name: 'mul', type: 'math:multiply' },
-          { name: 'output_result', type: 'graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
+          { name: 'output_result', type: 'core:graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
         ],
         edges: [
           { src: { node: 'input_x', port: 'value' }, dst: { node: 'mul', port: 'a' } },
@@ -103,11 +103,11 @@ describe('digital assets', () => {
         context: 'js',
         nodes: [
           // Boundary nodes
-          { name: 'in_a', type: 'graphInput',  props: [{ name: 'portName', type: 'string', value: 'a' }] },
-          { name: 'in_b', type: 'graphInput',  props: [{ name: 'portName', type: 'string', value: 'b' }] },
-          { name: 'p_wa', type: 'graphProp',  props: [{ name: 'propName', type: 'string', value: 'weight_a' }] },
-          { name: 'p_wb', type: 'graphProp',  props: [{ name: 'propName', type: 'string', value: 'weight_b' }] },
-          { name: 'out', type: 'graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] },
+          { name: 'in_a', type: 'core:graphInput',  props: [{ name: 'portName', type: 'string', value: 'a' }] },
+          { name: 'in_b', type: 'core:graphInput',  props: [{ name: 'portName', type: 'string', value: 'b' }] },
+          { name: 'p_wa', type: 'core:graphProp',  props: [{ name: 'propName', type: 'string', value: 'weight_a' }] },
+          { name: 'p_wb', type: 'core:graphProp',  props: [{ name: 'propName', type: 'string', value: 'weight_b' }] },
+          { name: 'out', type: 'core:graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] },
           // Computation
           { name: 'mul_a', type: 'math:multiply' },
           { name: 'mul_b', type: 'math:multiply' },
@@ -247,10 +247,10 @@ describe('digital assets', () => {
         name: 'double-internal',
         context: 'js',
         nodes: [
-          { name: 'input_x', type: 'graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
+          { name: 'input_x', type: 'core:graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
           { name: 'two', type: 'const:number', props: [{ name: 'value', type: 'number', value: 2 }] },
           { name: 'mul', type: 'math:multiply' },
-          { name: 'output_result', type: 'graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
+          { name: 'output_result', type: 'core:graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
         ],
         edges: [
           { src: { node: 'input_x', port: 'value' }, dst: { node: 'mul', port: 'a' } },
@@ -271,10 +271,10 @@ describe('digital assets', () => {
         name: 'quadruple-internal',
         context: 'js',
         nodes: [
-          { name: 'input_x', type: 'graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
+          { name: 'input_x', type: 'core:graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
           { name: 'dbl1', type: 'math:double' },
           { name: 'dbl2', type: 'math:double' },
-          { name: 'output_result', type: 'graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
+          { name: 'output_result', type: 'core:graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
         ],
         edges: [
           { src: { node: 'input_x', port: 'value' }, dst: { node: 'dbl1', port: 'x' } },
@@ -327,10 +327,10 @@ describe('digital assets', () => {
               name: 'triple-internal',
               context: 'js',
               nodes: [
-                { name: 'input_x', type: 'graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
+                { name: 'input_x', type: 'core:graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] },
                 { name: 'three', type: 'const:number', props: [{ name: 'value', type: 'number', value: 3 }] },
                 { name: 'mul', type: 'math:multiply' },
-                { name: 'output_result', type: 'graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
+                { name: 'output_result', type: 'core:graphOutput',  props: [{ name: 'portName', type: 'string', value: 'result' }] }
               ],
               edges: [
                 { src: { node: 'input_x', port: 'value' }, dst: { node: 'mul', port: 'a' } },
@@ -349,12 +349,9 @@ describe('digital assets', () => {
         ]
       };
 
-      // Merge graph.definitions into the definitions array
-      const inlineDefs = (graph.definitions || []).map(d => d as NodeDefinitionWithImpl);
-      const allDefs = [...mathDefinitions, ...inlineDefs];
-
+      // math:triple is read from the graph's own definitions table
       const result = await evaluate(graph, {
-        definitions: allDefs,
+        definitions: mathDefinitions,
         outputNode: 'trip',
         outputPort: 'result'
       });
@@ -376,7 +373,7 @@ describe('digital assets', () => {
           name: 'empty-internal',
           context: 'js',
           nodes: [
-            { name: 'input_x', type: 'graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] }
+            { name: 'input_x', type: 'core:graphInput',  props: [{ name: 'portName', type: 'string', value: 'x' }] }
           ],
           edges: []
         }

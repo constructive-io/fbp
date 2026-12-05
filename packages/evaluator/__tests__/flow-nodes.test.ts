@@ -1,4 +1,4 @@
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 import type { NodeDefinitionWithImpl } from '../src/types';
 import { coreDefinitions, flowBranchDef, flowFilterDef, flowForEachDef, flowGuardDef, flowMergeDef, flowSwitchDef } from '../src/definitions/core';
@@ -149,7 +149,7 @@ describe('flow nodes', () => {
       nodes: [
         {
           name: 'input1',
-          type: 'graphInput',
+          type: 'core:graphInput',
           props: [{ name: 'portName', type: 'string', value: 'checks' }],
         },
         {
@@ -168,7 +168,7 @@ describe('flow nodes', () => {
         },
         {
           name: 'output1',
-          type: 'graphOutput',
+          type: 'core:graphOutput',
           props: [{ name: 'portName', type: 'string', value: 'value' }],
         },
       ],
@@ -208,7 +208,7 @@ describe('flow nodes', () => {
       nodes: [
         {
           name: 'input1',
-          type: 'graphInput',
+          type: 'core:graphInput',
           props: [{ name: 'portName', type: 'string', value: 'checks' }],
         },
         {
@@ -228,7 +228,7 @@ describe('flow nodes', () => {
         { name: 'merge1', type: 'flow:merge' },
         {
           name: 'output1',
-          type: 'graphOutput',
+          type: 'core:graphOutput',
           props: [{ name: 'portName', type: 'string', value: 'value' }],
         },
       ],
@@ -269,7 +269,7 @@ describe('flow nodes', () => {
       nodes: [
         {
           name: 'input1',
-          type: 'graphInput',
+          type: 'core:graphInput',
           props: [{ name: 'portName', type: 'string', value: 'verdict' }],
         },
         {
@@ -283,7 +283,7 @@ describe('flow nodes', () => {
         { name: 'merge1', type: 'flow:merge' },
         {
           name: 'output1',
-          type: 'graphOutput',
+          type: 'core:graphOutput',
           props: [{ name: 'portName', type: 'string', value: 'value' }],
         },
       ],

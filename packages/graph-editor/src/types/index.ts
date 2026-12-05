@@ -13,11 +13,12 @@
  * 
  * Boundary Node Design (property-based):
  * - Boundary nodes have normal keys (e.g., 'input_a', 'output_result', 'prop_scale')
- * - The node's `type` property identifies it as a boundary node: 'graphInput', 'graphOutput', 'graphProp'
+ * - The node's `type` property identifies it as a boundary node: 'core:graphInput', 'core:graphOutput', 'core:graphProp'
  * - The port/prop name is stored as a property: { name: 'portName', value: 'a' } or { name: 'propName', value: 'scale' }
  */
 
-import type { Edge, Graph, Node, NodeDefinition } from '@fbp/types';
+import { GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP } from '@fbp/spec';
+import type { Edge, Graph, Node, NodeDefinition } from '@fbp/spec';
 
 // =============================================================================
 // GRAPH DATA (shared, single source of truth)
@@ -151,9 +152,9 @@ export type BoundaryNodeType = 'input' | 'output' | 'prop';
  * System type names for boundary nodes (detected via node.type)
  */
 export const BOUNDARY_NODE_KINDS = {
-  input: 'graphInput',
-  output: 'graphOutput',
-  prop: 'graphProp',
+  input: GRAPH_INPUT,
+  output: GRAPH_OUTPUT,
+  prop: GRAPH_PROP,
 } as const;
 
 /**

@@ -1,4 +1,4 @@
-import type { Node, Port } from '@fbp/types';
+import type { Node, PortDef } from '@fbp/spec';
 import React, { useCallback, useRef, useState } from 'react';
 
 import type { NodeExecutionState } from '../context/GraphContext';
@@ -8,7 +8,7 @@ import { FBP } from '../utils/theme';
 import { NodeIconSvg } from './NodeIcon';
 
 // Derive ports from boundary nodes inside a subnet (ensures ports are always in sync)
-export function deriveBoundaryPorts(nodes: Node[], type: 'input' | 'output'): Port[] {
+export function deriveBoundaryPorts(nodes: Node[], type: 'input' | 'output'): PortDef[] {
   const nodeKind = type === 'input' ? BOUNDARY_NODE_KINDS.input : BOUNDARY_NODE_KINDS.output;
   return nodes
     .filter(n => n.type === nodeKind)
@@ -72,10 +72,10 @@ export function GraphNode({ node, onStartConnect, onEndConnect }: GraphNodeProps
   // For subnets, derive inputs/outputs from boundary nodes inside
   const inputs = isSubnet 
     ? deriveBoundaryPorts(node.nodes || [], 'input')
-    : (node.inputs || definition?.inputs || []);
+    : (definition?.inputs || []);
   const outputs = isSubnet 
     ? deriveBoundaryPorts(node.nodes || [], 'output')
-    : (node.outputs || definition?.outputs || []);
+    : (definition?.outputs || []);
 
   const x = node.meta?.x || 0;
   const y = node.meta?.y || 0;
@@ -629,7 +629,7 @@ export function getNodePortPosition(
   node: Node,
   portName: string,
   isOutput: boolean,
-  definition?: { inputs?: Port[]; outputs?: Port[]; category?: string }
+  definition?: { inputs?: PortDef[]; outputs?: PortDef[]; category?: string }
 ): { x: number; y: number } | null {
   const x = node.meta?.x || 0;
   const y = node.meta?.y || 0;
@@ -639,8 +639,8 @@ export function getNodePortPosition(
   const ports = isSubnet
     ? deriveBoundaryPorts(node.nodes || [], isOutput ? 'output' : 'input')
     : isOutput
-      ? (node.outputs || definition?.outputs || [])
-      : (node.inputs || definition?.inputs || []);
+      ? (definition?.outputs || [])
+      : (definition?.inputs || []);
   
   const portIndex = ports.findIndex(p => p.name === portName);
   if (portIndex === -1) return null;

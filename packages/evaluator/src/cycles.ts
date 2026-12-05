@@ -1,4 +1,4 @@
-import type { Edge } from '@fbp/types';
+import type { Edge } from '@fbp/spec';
 
 /**
  * Find a dependency cycle among the named nodes, the way pgpm's dependency

@@ -133,9 +133,9 @@ Boundary nodes define a subnet's interface:
 
 | Node Type | Purpose | Properties |
 |-----------|---------|------------|
-| `graphInput` | Input port | `portName`, `dataType` |
-| `graphOutput` | Output port | `portName`, `dataType` |
-| `graphProp` | Configuration property | `propName`, `dataType`, `default` |
+| `core:graphInput` | Input port | `portName`, `dataType` |
+| `core:graphOutput` | Output port | `portName`, `dataType` |
+| `core:graphProp` | Configuration property | `propName`, `dataType`, `default` |
 
 Reserved names `@in`, `@out`, `@props` are used for canonical boundary nodes.
 

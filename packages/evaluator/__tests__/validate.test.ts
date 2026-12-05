@@ -1,4 +1,4 @@
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 import type { NodeDefinitionWithImpl } from '../src/types';
 import { validateGraph } from '../src/validate';
@@ -18,8 +18,8 @@ const scalerDef: NodeDefinitionWithImpl = {
     name: 'scaler-internal',
     context: CTX,
     nodes: [
-      { name: 'in_x', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
-      { name: 'out_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+      { name: 'in_x', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
+      { name: 'out_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
     ],
     edges: [
       { src: { node: 'in_x', port: 'value' }, dst: { node: 'out_result', port: 'value' } },
@@ -47,13 +47,13 @@ function withScaler(connectX: boolean, setFactor: boolean): Graph {
     name: 'g',
     context: CTX,
     nodes: [
-      { name: 'src', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
+      { name: 'src', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
       {
         name: 'my_scaler',
         type: 'math:scaler',
         props: setFactor ? [{ name: 'factor', type: 'number', value: 3 }] : [],
       },
-      { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+      { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
     ],
     edges: [
       ...(connectX ? [{ src: { node: 'src', port: 'value' }, dst: { node: 'my_scaler', port: 'x' } }] : []),
@@ -86,9 +86,9 @@ describe('validateGraph — definition-aware pre-flight', () => {
       name: 'g',
       context: CTX,
       nodes: [
-        { name: 'src', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'a' }] },
+        { name: 'src', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'a' }] },
         { name: 'n', type: 'math:opt_multi' },
-        { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+        { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
       ],
       edges: [
         { src: { node: 'src', port: 'value' }, dst: { node: 'n', port: 'req' } },
@@ -104,7 +104,7 @@ describe('validateGraph — definition-aware pre-flight', () => {
       context: CTX,
       nodes: [
         { name: 'n', type: 'math:opt_multi' },
-        { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+        { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
       ],
       edges: [{ src: { node: 'n', port: 'result' }, dst: { node: 'out', port: 'value' } }],
     };
@@ -113,17 +113,23 @@ describe('validateGraph — definition-aware pre-flight', () => {
     ]);
   });
 
-  it('treats nodes with no resolvable definition as opaque (no error)', () => {
+  it('reports a node whose type names no definition, and a type that is not category:name', () => {
     const g: Graph = {
       name: 'g',
       context: CTX,
       nodes: [
         { name: 'mystery', type: 'unknown:thing' },
-        { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'v' }] },
+        { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'v' }] },
       ],
       edges: [{ src: { node: 'mystery', port: 'v' }, dst: { node: 'out', port: 'value' } }],
     };
-    expect(validateGraph(g, { definitions: defs })).toEqual([]);
+    expect(validateGraph(g, { definitions: defs })).toEqual([
+      expect.objectContaining({ code: 'UNKNOWN_TYPE', node: 'mystery' }),
+    ]);
+    const bare: Graph = { ...g, nodes: [{ name: 'mystery', type: 'subnet' }], edges: [] };
+    expect(validateGraph(bare, { definitions: defs })).toEqual([
+      expect.objectContaining({ code: 'INVALID_TYPE', node: 'mystery' }),
+    ]);
   });
 
   it('validates a required input of an inline subnet and recurses', () => {
@@ -133,20 +139,18 @@ describe('validateGraph — definition-aware pre-flight', () => {
       nodes: [
         {
           name: 'processor',
-          type: 'subnet',
-          inputs: [{ name: 'val', type: 'number' }],
-          outputs: [{ name: 'result', type: 'number' }],
+          type: 'core:subnet',
           nodes: [
-            { name: 'in_val', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'val' }] },
+            { name: 'in_val', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'val' }] },
             { name: 'inner', type: 'math:opt_multi' },
-            { name: 'out_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+            { name: 'out_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
           ],
           edges: [
             { src: { node: 'in_val', port: 'value' }, dst: { node: 'inner', port: 'req' } },
             { src: { node: 'inner', port: 'result' }, dst: { node: 'out_result', port: 'value' } },
           ],
         },
-        { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+        { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
       ],
       // `processor.val` is intentionally left unconnected.
       edges: [{ src: { node: 'processor', port: 'result' }, dst: { node: 'out', port: 'value' } }],
@@ -168,10 +172,10 @@ describe('validateGraph — definition-aware pre-flight', () => {
         name: 'scaler2-internal',
         context: CTX,
         nodes: [
-          { name: 'in_x', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
+          { name: 'in_x', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
           // required input `x` is NOT connected → should be flagged during recursion
           { name: 'nested', type: 'math:scaler', props: [{ name: 'factor', type: 'number', value: 2 }] },
-          { name: 'out_result', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+          { name: 'out_result', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
         ],
         edges: [
           { src: { node: 'nested', port: 'result' }, dst: { node: 'out_result', port: 'value' } },
@@ -182,9 +186,9 @@ describe('validateGraph — definition-aware pre-flight', () => {
       name: 'g',
       context: CTX,
       nodes: [
-        { name: 'src', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
+        { name: 'src', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
         { name: 'user', type: 'math:scaler2' },
-        { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
+        { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] },
       ],
       edges: [
         { src: { node: 'src', port: 'value' }, dst: { node: 'user', port: 'x' } },

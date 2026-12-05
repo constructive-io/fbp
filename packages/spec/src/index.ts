@@ -30,6 +30,9 @@ export * from './api';
 // References between props ({ ref: './node' })
 export * from './refs';
 
+// Node types and definition identity
+export * from './definitions';
+
 // Subnets and promoted parameters
 export * from './subnet';
 

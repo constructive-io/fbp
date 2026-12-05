@@ -56,38 +56,28 @@ export const emailSend: ExampleFlow = {
         meta: { x: 113, y: 775 },
         props: [{ name: 'value', type: 'string', value: 'noreply@example.com' }],
       },
-      { name: 'graphOutput1', type: 'graphOutput', meta: { x: 1377, y: 126 } },
+      { name: 'graphOutput1', type: 'core:graphOutput', meta: { x: 1377, y: 126 } },
       {
         name: 'subnet1',
-        type: 'subnet',
+        type: 'core:subnet',
         meta: { x: 1054, y: 274 },
         props: [],
-        inputs: [
-          { name: 'input1', type: 'any' },
-          { name: 'input2', type: 'any' },
-          { name: 'input3', type: 'any' },
-          { name: 'mine', type: 'any' },
-        ],
-        outputs: [
-          { name: 'graphOutput1', type: 'any' },
-          { name: 'output1', type: 'any' },
-        ],
         nodes: [
           {
             name: 'input_1',
-            type: 'graphInput',
+            type: 'core:graphInput',
             meta: { x: 30, y: 21 },
             props: [{ name: 'portName', type: 'string', value: 'input1' }],
           },
           {
             name: 'input_2',
-            type: 'graphInput',
+            type: 'core:graphInput',
             meta: { x: 22, y: 221 },
             props: [{ name: 'portName', type: 'string', value: 'input2' }],
           },
           {
             name: 'input_3',
-            type: 'graphInput',
+            type: 'core:graphInput',
             meta: { x: 59, y: 340 },
             props: [{ name: 'portName', type: 'string', value: 'input3' }],
           },
@@ -100,17 +90,17 @@ export const emailSend: ExampleFlow = {
           { name: 'send-email2', type: 'email:send', meta: { x: 650, y: 50 } },
           {
             name: 'output_1',
-            type: 'graphOutput',
+            type: 'core:graphOutput',
             meta: { x: 950, y: 50 },
             props: [{ name: 'portName', type: 'string', value: 'output1' }],
           },
           {
             name: 'graphInput1',
-            type: 'graphInput',
+            type: 'core:graphInput',
             meta: { x: 47, y: 468 },
             props: [{ name: 'portName', type: 'string', value: 'mine' }],
           },
-          { name: 'graphOutput1', type: 'graphOutput', meta: { x: 586, y: 517 } },
+          { name: 'graphOutput1', type: 'core:graphOutput', meta: { x: 586, y: 517 } },
         ],
         edges: [
           { src: { node: 'string7', port: 'value' }, dst: { node: 'send-email2', port: 'subject' } },
@@ -136,8 +126,5 @@ export const emailSend: ExampleFlow = {
       { src: { node: 'send-email1', port: 'result' }, dst: { node: 'subnet1', port: 'mine' } },
       { src: { node: 'subnet1', port: 'output1' }, dst: { node: 'graphOutput1', port: 'value' } },
     ],
-    props: [],
-    inputs: [],
-    outputs: [{ name: 'graphOutput1', type: 'any' }],
   },
 };

@@ -1,3 +1,3 @@
-test('includes the graph schema in the publish directory', () => {
-  expect(require('./dist/graph.schema.json')).toEqual(require('./graph.schema.json'));
+test('publishes the one graph schema, from @fbp/spec', () => {
+  expect(require('./dist/graph.schema.json')).toEqual(require('../spec/graph.schema.json'));
 });

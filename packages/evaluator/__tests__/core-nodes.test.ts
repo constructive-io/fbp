@@ -1,4 +1,4 @@
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 import { coreDefinitions, flowGuardDef, jsonObjectDef, stringConcatDef,stringTemplateDef } from '../__fixtures__/core-definitions';
 import { evaluate } from '../src/evaluate';
@@ -12,7 +12,7 @@ describe('core nodes', () => {
         nodes: [
           { 
             name: 'input_data', 
-            type: 'graphInput', 
+            type: 'core:graphInput', 
             props: [
               { name: 'portName', type: 'string', value: 'data' },
               { name: 'default', type: 'json', value: { user: { name: 'Alice', age: 30 } } }
@@ -45,7 +45,7 @@ describe('core nodes', () => {
         nodes: [
           { 
             name: 'input_data', 
-            type: 'graphInput', 
+            type: 'core:graphInput', 
             props: [
               { name: 'portName', type: 'string', value: 'data' },
               { name: 'default', type: 'json', value: { response: { data: { users: [{ id: 1 }, { id: 2 }] } } } }
@@ -78,7 +78,7 @@ describe('core nodes', () => {
         nodes: [
           { 
             name: 'input_data', 
-            type: 'graphInput', 
+            type: 'core:graphInput', 
             props: [
               { name: 'portName', type: 'string', value: 'data' },
               { name: 'default', type: 'json', value: { foo: 'bar' } }
@@ -132,9 +132,7 @@ describe('core nodes', () => {
       );
 
       expect(result).toEqual({
-        pass: true,
-        fail: false,
-        error: null
+        pass: true
       });
     });
 
@@ -145,7 +143,6 @@ describe('core nodes', () => {
       );
 
       expect(result).toEqual({
-        pass: false,
         fail: true,
         error: { message: 'Something went wrong' }
       });
@@ -158,7 +155,6 @@ describe('core nodes', () => {
       );
 
       expect(result).toEqual({
-        pass: false,
         fail: true,
         error: { message: 'Guard condition failed' }
       });

@@ -1,4 +1,4 @@
-import type { NodeDefinition } from '@fbp/types';
+import type { NodeDefinition } from '@fbp/spec';
 import React, { useCallback } from 'react';
 
 import { defKey, nextNodeName,useGraph } from '../context/GraphContext';
@@ -20,9 +20,9 @@ export function NodePalette() {
   const handleAddNode = (definition: NodeDefinition) => {
     const position = { x: 200 + Math.random() * 100, y: 200 + Math.random() * 100 };
     
-    if (isBoundaryNodeKind(definition.name)) {
-      const boundaryType = definition.name === BOUNDARY_NODE_KINDS.input ? 'input' 
-        : definition.name === BOUNDARY_NODE_KINDS.output ? 'output' 
+    if (isBoundaryNodeKind(defKey(definition))) {
+      const boundaryType = defKey(definition) === BOUNDARY_NODE_KINDS.input ? 'input' 
+        : defKey(definition) === BOUNDARY_NODE_KINDS.output ? 'output' 
           : 'prop';
       dispatch({ type: 'ADD_BOUNDARY_NODE', boundaryType, position });
       return;
@@ -42,7 +42,7 @@ export function NodePalette() {
     const fullType = defKey(definition);
     e.dataTransfer.setData('application/fbp-node', JSON.stringify({
       definitionName: fullType,
-      isBoundary: isBoundaryNodeKind(definition.name)
+      isBoundary: isBoundaryNodeKind(defKey(definition))
     }));
     e.dataTransfer.effectAllowed = 'copy';
   }, []);

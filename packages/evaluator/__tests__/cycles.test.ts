@@ -1,4 +1,4 @@
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 import { mathDefinitions } from '../__fixtures__/math-definitions';
 import { findCycle } from '../src/cycles';
@@ -72,9 +72,9 @@ describe('evaluate with cycles', () => {
         name: 'self-internal',
         context: 'js',
         nodes: [
-          { name: 'in_x', type: 'graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
+          { name: 'in_x', type: 'core:graphInput', props: [{ name: 'portName', type: 'string', value: 'x' }] },
           { name: 'inner', type: 'math:self' },
-          { name: 'out', type: 'graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] }
+          { name: 'out', type: 'core:graphOutput', props: [{ name: 'portName', type: 'string', value: 'result' }] }
         ],
         edges: [edge('in_x', 'inner', 'value', 'x'), edge('inner', 'out', 'result', 'value')]
       }
@@ -112,7 +112,7 @@ describe('validateGraph with cycles', () => {
       nodes: [
         {
           name: 'sub',
-          type: 'subnet',
+          type: 'core:subnet',
           nodes: [
             { name: 'p', type: 'math:add' },
             { name: 'q', type: 'math:add' }

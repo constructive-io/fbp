@@ -53,9 +53,9 @@ Boundary nodes use a **property-based approach** that separates the tree key (st
 
 | Node Type | Purpose | Key Example | Properties |
 |-----------|---------|-------------|------------|
-| `graphInput` | Input port | `input_a` | `portName: "a"`, `dataType: "number"` |
-| `graphOutput` | Output port | `output_result` | `portName: "result"`, `dataType: "number"` |
-| `graphProp` | Configuration property | `prop_threshold` | `propName: "threshold"`, `dataType: "number"`, `default: 0.5` |
+| `core:graphInput` | Input port | `input_a` | `portName: "a"`, `dataType: "number"` |
+| `core:graphOutput` | Output port | `output_result` | `portName: "result"`, `dataType: "number"` |
+| `core:graphProp` | Configuration property | `prop_threshold` | `propName: "threshold"`, `dataType: "number"`, `default: 0.5` |
 
 **Key benefits:**
 - The node's `type` property identifies it as a boundary node (no prefix parsing needed)
@@ -64,17 +64,17 @@ Boundary nodes use a **property-based approach** that separates the tree key (st
 
 ### Subnets and Promoted Parameters
 
-A subnet is a node (type `subnet`) with child `nodes` and its own `edges`. Nothing about its interface is stored on it: `derivePorts` and `derivePropDefinitions` read it from the boundary nodes inside.
+A subnet is a node (type `core:subnet`) with child `nodes` and its own `edges`. Nothing about its interface is stored on it: `derivePorts` and `derivePropDefinitions` read it from the boundary nodes inside.
 
-A **promoted parameter** is a `graphProp` inside the subnet. Besides `propName`, `dataType` and `default` it may carry `options`, `schema` (e.g. `minimum` / `maximum`), `required`, and the form metadata `label`, `description`, `group`, `order` and `row`. An inner node takes the parameter by reference, and the value set from outside is an ordinary prop on the subnet node, stored only when it differs from the default:
+A **promoted parameter** is a `core:graphProp` inside the subnet. Besides `propName`, `dataType` and `default` it may carry `options`, `schema` (e.g. `minimum` / `maximum`), `required`, and the form metadata `label`, `description`, `group`, `order` and `row`. An inner node takes the parameter by reference, and the value set from outside is an ordinary prop on the subnet node, stored only when it differs from the default:
 
 ```json
 {
   "name": "pricing",
-  "type": "subnet",
+  "type": "core:subnet",
   "props": [{ "name": "rate", "value": 0.5 }],
   "nodes": [
-    { "name": "prop_rate", "type": "graphProp", "props": [
+    { "name": "prop_rate", "type": "core:graphProp", "props": [
       { "name": "propName", "value": "rate" },
       { "name": "dataType", "value": "number" },
       { "name": "default", "value": 0.2 },
@@ -89,7 +89,7 @@ A **promoted parameter** is a `graphProp` inside the subnet. Besides `propName`,
 }
 ```
 
-A subnet nested in another promotes again one level up: the inner subnet's `rate` prop refers to a `graphProp` of the outer one.
+A subnet nested in another promotes again one level up: the inner subnet's `rate` prop refers to a `core:graphProp` of the outer one.
 
 ```typescript
 import {
@@ -117,6 +117,26 @@ graph = unpromoteParam(graph, '/pricing', 'rate');  // inner node keeps 0.5
 const definition = subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' });
 ```
 
+### Node types and definition identity
+
+One rule for every consumer (stores, evaluators, editors):
+
+- A definition's identity is `(context, category, name)`. `context` says where it runs (`js`, `web`, `audio`, ...); none of the three may contain `:` or whitespace.
+- A node's `type` is always `category:name`, built-ins included. It names the definition with that category and name in the node's effective context (its own `context`, else the nearest enclosing one). A bare name such as `subnet` or `add` is not a type.
+- The format itself defines four structural types, in every context: `core:subnet`, `core:graphInput`, `core:graphOutput` and `core:graphProp` (`SUBNET`, `GRAPH_INPUT`, `GRAPH_OUTPUT`, `GRAPH_PROP`). The `core` category is reserved for them.
+- A stored graph has one `definitions` table, at its root. Definitions found inside a definition's own graph are hoisted into it (`hoistDefinitions`), on store and when an evaluator loads the graph. Definitions are data in that table, not nodes and not a context of their own.
+- A host's built-ins are `NodeDefinition`s of the same shape, one set per context, handed to the evaluator beside the stored table.
+- A node's `name` is only its address in its parent scope. It never finds a type.
+- Two definitions with one identity are an error, and a type that names no definition fails validation before anything is evaluated (`checkTypes`, `assertTypes`).
+
+```ts
+import { checkTypes, definitionType, parseType, SUBNET } from '@fbp/spec';
+
+parseType('math:add');                 // { category: 'math', name: 'add' }
+definitionType({ category: 'math', name: 'add' }); // 'math:add'
+checkTypes(graph, { definitions: hostDefinitions }); // [] when every type is known
+```
+
 ### Definitions: a subnet as a node type
 
 `defineSubnet` stores a finished subnet once, in the graph's `definitions`, and replaces it with an instance: a plain node whose `type` is `category:name` and whose props are the parameter values it had. More instances are ordinary nodes of that type. The evaluator finds the definition in the graph and runs its inner graph with the instance's inputs and props, the same way it runs an inline subnet.
@@ -141,7 +161,7 @@ A definition stands alone: `defineSubnet` rewrites absolute references inside it
 
 A parameter panel is a form over a node's `PropDef[]`. `paramsSchema(defs)` is its data schema (a JSON Schema, with the panel hints under `x-ui` for `json-schema-to-blocks`) and `paramsLayout(defs)` its UI schema: each `group` is a section, and parameters of a section sharing a `row` sit side by side.
 
-| Stored on the `graphProp` | Data schema (`paramsSchema`) | UI schema (`paramsLayout`) |
+| Stored on the `core:graphProp` | Data schema (`paramsSchema`) | UI schema (`paramsLayout`) |
 |---|---|---|
 | `propName`, `dataType` | property name, `type` | field |
 | `default`, `options`, `schema`, `required` | `default`, `enum`, `minimum` / `maximum` ..., `required` | |
@@ -222,7 +242,7 @@ interface Node {
 
 **Required fields:** `name`, `type`
 
-**Subnet detection:** A node with `nodes` array is a subnet. Its interface is defined by its internal boundary nodes (nodes with type `graphInput`, `graphOutput`, or `graphProp`).
+**Subnet detection:** A node with `nodes` array is a subnet. Its interface is defined by its internal boundary nodes (nodes with type `core:graphInput`, `core:graphOutput`, or `core:graphProp`).
 
 ### Edge
 
@@ -336,7 +356,7 @@ These rules define the semantics of the storage format:
 
 ### Rule 1: Boundary Nodes ARE the Interface
 
-Boundary nodes (nodes with type `graphInput`, `graphOutput`, or `graphProp`) define a subnet's ports. There are no separate `inputs/outputs/props` arrays in the storage format.
+Boundary nodes (nodes with type `core:graphInput`, `core:graphOutput`, or `core:graphProp`) define a subnet's ports. There are no separate `inputs/outputs/props` arrays in the storage format.
 
 **Derivation:** At runtime, iterate over a scope's nodes and extract those with boundary types. The port/prop name is read from the `portName` or `propName` property.
 
@@ -366,8 +386,8 @@ A node may emit packets on any subset of its declared output ports when it fires
 
 Two consequences for any conforming evaluator:
 
-- **Undeclared ports are a design-time error.** An edge whose source port is not among the source node's declared ports (from `NodeDefinition.outputs`, or a subnet's `graphOutput` boundary nodes per Rule 1) is invalid and must be rejected when the graph is validated, not discovered mid-run.
-- **Completion cannot require every output.** A graph's result is whichever `graphOutput` boundary nodes materialized; outputs downstream of an unfired port legitimately never materialize.
+- **Undeclared ports are a design-time error.** An edge whose source port is not among the source node's declared ports (from `NodeDefinition.outputs`, or a subnet's `core:graphOutput` boundary nodes per Rule 1) is invalid and must be rejected when the graph is validated, not discovered mid-run.
+- **Completion cannot require every output.** A graph's result is whichever `core:graphOutput` boundary nodes materialized; outputs downstream of an unfired port legitimately never materialize.
 
 ---
 
@@ -673,9 +693,9 @@ Find boundary nodes at a scope.
 ```typescript
 const boundary = findBoundaryNodes(graph, '/subnet1');
 // {
-//   inputs: [{ name: 'input_a', type: 'graphInput', props: [{ name: 'portName', value: 'a' }] }],
-//   outputs: [{ name: 'output_result', type: 'graphOutput', props: [{ name: 'portName', value: 'result' }] }],
-//   props: [{ name: 'prop_mode', type: 'graphProp', props: [{ name: 'propName', value: 'mode' }] }]
+//   inputs: [{ name: 'input_a', type: 'core:graphInput', props: [{ name: 'portName', value: 'a' }] }],
+//   outputs: [{ name: 'output_result', type: 'core:graphOutput', props: [{ name: 'portName', value: 'result' }] }],
+//   props: [{ name: 'prop_mode', type: 'core:graphProp', props: [{ name: 'propName', value: 'mode' }] }]
 // }
 ```
 
@@ -728,20 +748,20 @@ A graph that adds two numbers:
   "nodes": [
     { 
       "name": "input_a", 
-      "type": "graphInput", 
+      "type": "core:graphInput", 
       "meta": { "x": 0, "y": 0 },
       "props": [{ "name": "portName", "value": "a" }, { "name": "dataType", "value": "number" }]
     },
     { 
       "name": "input_b", 
-      "type": "graphInput", 
+      "type": "core:graphInput", 
       "meta": { "x": 0, "y": 100 },
       "props": [{ "name": "portName", "value": "b" }, { "name": "dataType", "value": "number" }]
     },
     { "name": "add1", "type": "math:add", "meta": { "x": 200, "y": 50 } },
     { 
       "name": "output_result", 
-      "type": "graphOutput", 
+      "type": "core:graphOutput", 
       "meta": { "x": 400, "y": 50 },
       "props": [{ "name": "portName", "value": "result" }, { "name": "dataType", "value": "number" }]
     }
@@ -765,22 +785,22 @@ A graph with a reusable "double" subnet:
   "nodes": [
     { 
       "name": "input_value", 
-      "type": "graphInput",
+      "type": "core:graphInput",
       "props": [{ "name": "portName", "value": "value" }]
     },
     {
       "name": "double",
-      "type": "subnet",
+      "type": "core:subnet",
       "nodes": [
         { 
           "name": "input_x", 
-          "type": "graphInput",
+          "type": "core:graphInput",
           "props": [{ "name": "portName", "value": "x" }]
         },
         { "name": "mult", "type": "math:multiply", "props": [{ "name": "b", "value": 2 }] },
         { 
           "name": "output_result", 
-          "type": "graphOutput",
+          "type": "core:graphOutput",
           "props": [{ "name": "portName", "value": "result" }]
         }
       ],
@@ -791,7 +811,7 @@ A graph with a reusable "double" subnet:
     },
     { 
       "name": "output_doubled", 
-      "type": "graphOutput",
+      "type": "core:graphOutput",
       "props": [{ "name": "portName", "value": "doubled" }]
     }
   ],
@@ -820,17 +840,17 @@ let graph = { nodes: [], edges: [] };
 // Add boundary nodes with portName properties
 graph = insertNode(graph, '/', { 
   name: 'input_a', 
-  type: 'graphInput',
+  type: 'core:graphInput',
   props: [{ name: 'portName', value: 'a' }, { name: 'dataType', value: 'number' }]
 });
 graph = insertNode(graph, '/', { 
   name: 'input_b', 
-  type: 'graphInput',
+  type: 'core:graphInput',
   props: [{ name: 'portName', value: 'b' }, { name: 'dataType', value: 'number' }]
 });
 graph = insertNode(graph, '/', { 
   name: 'output_result', 
-  type: 'graphOutput',
+  type: 'core:graphOutput',
   props: [{ name: 'portName', value: 'result' }, { name: 'dataType', value: 'number' }]
 });
 
@@ -856,53 +876,6 @@ const boundary = findBoundaryNodes(graph, '/');
 console.log(boundary.inputs);  // [{ name: 'input_a', portName: 'a', ... }]
 console.log(boundary.outputs); // [{ name: 'output_result', portName: 'result', ... }]
 ```
-
----
-
-## Migration Guide
-
-### From Legacy Format (with inputs/outputs/props arrays)
-
-Legacy graphs may have explicit `inputs/outputs/props` arrays:
-
-```json
-{
-  "inputs": [{ "name": "a", "type": "number" }],
-  "outputs": [{ "name": "result", "type": "number" }],
-  "nodes": [...],
-  "edges": [...]
-}
-```
-
-**Migration steps:**
-
-1. For each item in `inputs`, create a `graphInput` boundary node with `portName` property
-2. For each item in `outputs`, create a `graphOutput` boundary node with `portName` property
-3. For each item in `props`, create a `graphProp` boundary node with `propName` property
-4. Remove the `inputs/outputs/props` arrays
-5. Update edges to reference the new node keys
-
-**Example migration:**
-```json
-// Before (legacy)
-{ "inputs": [{ "name": "a", "type": "number" }] }
-
-// After (property-based)
-{ 
-  "nodes": [
-    { 
-      "name": "input_a", 
-      "type": "graphInput", 
-      "props": [
-        { "name": "portName", "value": "a" },
-        { "name": "dataType", "value": "number" }
-      ]
-    }
-  ]
-}
-```
-
-The `@fbp/graph-editor` package includes a `migrateLegacyGraph()` function that handles this automatically.
 
 ---
 

@@ -2,15 +2,13 @@ import type { NodeDefinitionWithImpl } from '@fbp/evaluator';
 import {
   coreDefinitions,
   evaluate,
-  graphInputDef,
-  graphOutputDef,
-  graphPropDef,
   mathDefinitions,
   netDefinitions,
   uiDefinitions,
   validateGraph,
 } from '@fbp/evaluator';
-import type { Graph, Node } from '@fbp/types';
+import { definitionType, STRUCTURAL_TYPES } from '@fbp/spec';
+import type { Graph, Node } from '@fbp/spec';
 
 import {
   exampleFlows,
@@ -24,22 +22,16 @@ const inlineDefinitions: NodeDefinitionWithImpl[] = [
   ...mathDefinitions,
   ...uiDefinitions,
   ...netDefinitions,
-  graphInputDef,
-  graphOutputDef,
-  graphPropDef,
 ];
 
 /**
  * Node types the browser resolves on its own: the inline definitions keyed
- * `category:name`, plus the boundary kinds and `subnet`, which the editor and
+ * `category:name`, plus the structural `core:` types, which the editor and
  * the worker both satisfy structurally rather than from a definition.
  */
 const inlineNodeTypes = new Set([
-  ...inlineDefinitions.map((def) => (def.category ? `${def.category}:${def.name}` : def.name)),
-  'graphInput',
-  'graphOutput',
-  'graphProp',
-  'subnet',
+  ...inlineDefinitions.map(definitionType),
+  ...STRUCTURAL_TYPES,
 ]);
 
 /** Every node type used by a graph, descending into subnets. */
@@ -78,7 +70,7 @@ describe('example flow catalog', () => {
   it.each(exampleFlows.map((example) => [example.id, example] as const))(
     '%s — declares an output node',
     (_id, example) => {
-      expect(example.graph.nodes.some((node) => node.type === 'graphOutput')).toBe(true);
+      expect(example.graph.nodes.some((node) => node.type === 'core:graphOutput')).toBe(true);
     }
   );
 

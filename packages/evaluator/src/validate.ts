@@ -1,16 +1,12 @@
-import { derivePorts, derivePropDefinitions } from '@fbp/spec';
-import type { Edge, Graph, Node, NodeDefinition } from '@fbp/types';
+import {
+  checkTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, hoistDefinitions, isBoundaryType,
+  isNodeType, SUBNET, typeKey
+} from '@fbp/spec';
+import type { Edge, Graph, Node, NodeDefinition } from '@fbp/spec';
 
 import { findCycle, formatCycle } from './cycles';
 import { refEdges } from './evaluate';
 import type { NodeDefinitionWithImpl } from './types';
-
-/**
- * Boundary node types. These are satisfied by the runtime (graphInput/graphProp
- * receive values from the execution payload; graphOutput is a pass-through), so
- * they are never checked for required inputs/props.
- */
-const BOUNDARY_TYPES = new Set(['graphInput', 'graphOutput', 'graphProp']);
 
 /**
  * Codes emitted by {@link validateGraph}. Kept in lock-step with the SQL
@@ -20,12 +16,18 @@ const BOUNDARY_TYPES = new Set(['graphInput', 'graphOutput', 'graphProp']);
 export type GraphValidationErrorCode =
   | 'MISSING_REQUIRED_INPUT'
   | 'MISSING_REQUIRED_PROP'
-  | 'CYCLE_DETECTED';
+  | 'CYCLE_DETECTED'
+  | 'INVALID_TYPE'
+  | 'UNKNOWN_TYPE'
+  | 'DUPLICATE_DEFINITION'
+  | 'INVALID_DEFINITION';
 
 export interface GraphValidationError {
   code: GraphValidationErrorCode;
-  /** The offending node's name (qualified with the subnet/asset path). */
-  node: string;
+  /** The offending node's name (qualified with the subnet/asset path). Absent for a problem with a definition itself. */
+  node?: string;
+  /** For a type or definition problem: the definition concerned, as `context:category:name`. */
+  definition?: string;
   /** For MISSING_REQUIRED_INPUT: the unconnected required input port. */
   port?: string;
   /** For MISSING_REQUIRED_PROP: the unsupplied required prop. */
@@ -41,27 +43,10 @@ export interface GraphValidationError {
 
 export interface ValidateGraphOptions {
   /**
-   * Node definitions available for resolution. These are merged with any
-   * definitions embedded on the graph (`graph.definitions`) and on nested
-   * digital-asset definitions.
+   * The host's node definitions. They join the graph's own root `definitions`
+   * table; a node type found in neither is an error.
    */
   definitions?: NodeDefinitionWithImpl[];
-}
-
-function defKey(context: string, category: string, name: string): string {
-  return `${context}:${category}:${name}`;
-}
-
-/**
- * Parse a node type (e.g., 'math:add' or 'const/string') into [category, name].
- * Mirrors the evaluator's resolution so pre-flight and evaluation stay aligned.
- */
-function parseTaskIdentifier(type: string): [string, string] {
-  const colonIdx = type.indexOf(':');
-  if (colonIdx !== -1) return [type.slice(0, colonIdx), type.slice(colonIdx + 1)];
-  const slashIdx = type.indexOf('/');
-  if (slashIdx !== -1) return [type.slice(0, slashIdx), type.slice(slashIdx + 1)];
-  return ['core', type];
 }
 
 /** Build "dst node -> dst port -> has at least one incoming edge". */
@@ -89,12 +74,17 @@ function nodeHasProp(node: Node, propName: string): boolean {
  * Heuristic (intentionally not a proof — see the caveats below) that mirrors the
  * SQL `validate_function_graph` definition-aware pass:
  *
- *  - For every non-boundary node whose definition resolves, each **declared**
+ *  - Every node type must be `category:name` (`INVALID_TYPE`) and name a
+ *    structural type or a definition known in the node's effective context
+ *    (`UNKNOWN_TYPE`); a definition identity may be used once
+ *    (`DUPLICATE_DEFINITION`, `INVALID_DEFINITION`). The evaluator refuses to
+ *    run a graph that fails these.
+ *  - For every non-boundary node, each **declared**
  *    input port that is required (`optional !== true`) and non-`multi` must have
  *    at least one incoming edge, else `MISSING_REQUIRED_INPUT`.
  *  - Each definition prop that is `required` and has no `default` must be
  *    supplied by a node instance prop value, else `MISSING_REQUIRED_PROP`.
- *  - Inline `subnet` nodes are checked against their declared interface inputs
+ *  - Inline `core:subnet` nodes are checked against their declared interface inputs
  *    and recursed into.
  *  - Digital-asset definitions (definitions carrying an internal `graph`) are
  *    recursed into.
@@ -104,12 +94,10 @@ function nodeHasProp(node: Node, propName: string): boolean {
  *    is also a `CYCLE_DETECTED`.
  *
  * Deliberately NOT flagged (kept consistent with the evaluator + SQL):
- *  - `graphInput` / `graphProp` boundaries — supplied at runtime.
+ *  - `core:graphInput` / `core:graphProp` boundaries — supplied at runtime.
  *  - `multi` inputs — zero-or-more, never required.
  *  - Dynamic/undeclared input ports — the evaluator accepts them, so requiredness
  *    is only enforced for declared ports.
- *  - Nodes with no resolvable definition — treated as opaque (may be a runtime
- *    handler), exactly as the SQL validator and evaluator do.
  *
  * @returns the list of validation errors; an empty array means the graph is
  *   statically valid. Never throws.
@@ -117,15 +105,27 @@ function nodeHasProp(node: Node, propName: string): boolean {
 export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}): GraphValidationError[] {
   const errors: GraphValidationError[] = [];
 
+  // Types first: every node type is `category:name` and names a known definition, with one definition per identity.
+  for (const issue of checkTypes(graph, { definitions: options.definitions })) {
+    errors.push({ ...issue, node: issue.node?.replace(/^\//, '') });
+  }
+
   const defMap = new Map<string, NodeDefinition>();
   const registerDefs = (defs?: NodeDefinition[]) => {
-    if (!defs) return;
-    for (const def of defs) {
-      const category = def.category ?? 'core';
-      defMap.set(defKey(def.context, category, def.name), def);
+    for (const def of defs ?? []) {
+      // A stored definition with no graph only describes a node; one that can run keeps its place.
+      if (def.graph || !defMap.has(definitionKey(def))) defMap.set(definitionKey(def), def);
     }
   };
-  registerDefs(options.definitions as NodeDefinition[] | undefined);
+  const tableOf = (definitions?: NodeDefinition[]): NodeDefinition[] => {
+    try {
+      return hoistDefinitions({ nodes: [], edges: [], definitions: definitions ?? [] }).definitions ?? [];
+    } catch {
+      return definitions ?? [];
+    }
+  };
+  registerDefs(tableOf(options.definitions as NodeDefinition[] | undefined));
+  registerDefs(tableOf(graph.definitions));
 
   const qualify = (pathPrefix: string, name: string) => (pathPrefix ? `${pathPrefix}/${name}` : name);
 
@@ -134,9 +134,6 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
   const assetStack: { key: string; node: string }[] = [];
 
   const visit = (g: Graph, pathPrefix: string, scope: string[] = []): void => {
-    // Definitions can be embedded per-graph (digital assets carry their own).
-    registerDefs(g.definitions);
-
     const graphContext = g.context || '';
     const connected = connectedPorts(g.edges ?? []);
 
@@ -152,19 +149,20 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
     }
 
     for (const node of g.nodes ?? []) {
-      if (BOUNDARY_TYPES.has(node.type)) continue;
+      if (isBoundaryType(node.type)) continue;
 
       const qualifiedName = qualify(pathPrefix, node.name);
       const nodeConnected = connected.get(node.name) ?? new Set<string>();
 
       // Inline subnet: validate against its declared interface, then recurse.
-      if (node.type === 'subnet' && node.nodes) {
+      if (node.type === SUBNET) {
+        const children = node.nodes ?? [];
         const defaulted = new Set(
-          node.nodes
-            .filter(n => n.type === 'graphInput' && nodeHasProp(n, 'default'))
+          children
+            .filter(n => n.type === GRAPH_INPUT && nodeHasProp(n, 'default'))
             .map(n => (n.props.find(p => p.name === 'portName')?.value as string) ?? n.name)
         );
-        for (const port of node.inputs ?? derivePorts(node).inputs) {
+        for (const port of derivePorts(node).inputs) {
           if (port.optional === true || port.multi === true || defaulted.has(port.name)) continue;
           if (!nodeConnected.has(port.name)) {
             errors.push({
@@ -187,7 +185,7 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
           }
         }
         visit(
-          { name: `${node.name}_subnet`, context: node.context || graphContext || undefined, nodes: node.nodes, edges: node.edges ?? [] },
+          { name: `${node.name}_subnet`, context: node.context || graphContext || undefined, nodes: children, edges: node.edges ?? [] },
           qualifiedName,
           [...scope, node.name]
         );
@@ -195,12 +193,11 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
       }
 
       const nodeContext = node.context || graphContext;
-      const [category, name] = parseTaskIdentifier(node.type);
-      const key = defKey(nodeContext, category, name);
+      if (!isNodeType(node.type)) continue;
+      const key = typeKey(nodeContext, node.type);
       const definition = defMap.get(key);
 
-      // Unknown definition: opaque node (possibly a runtime handler). Skip —
-      // matches the SQL validator + evaluator, which do not require a definition.
+      // Already reported as UNKNOWN_TYPE.
       if (!definition) continue;
 
       for (const port of definition.inputs ?? []) {
@@ -242,7 +239,7 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
           continue;
         }
         assetStack.push({ key, node: qualifiedName });
-        visit(definition.graph, qualifiedName);
+        visit({ ...definition.graph, context: definition.graph.context || definition.context }, qualifiedName);
         assetStack.pop();
       }
     }

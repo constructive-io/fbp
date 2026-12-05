@@ -1,4 +1,4 @@
-import type { NodeDefinition } from '@fbp/types';
+import type { NodeDefinition } from '@fbp/spec';
 import React, { useCallback,useEffect, useRef, useState } from 'react';
 
 import { defKey, nextNodeName,useGraph } from '../context/GraphContext';
@@ -99,9 +99,9 @@ export function CommandPalette({ position, canvasPosition, onClose }: CommandPal
   }, [selectedIndex]);
 
   const addNode = useCallback((def: NodeDefinition) => {
-    if (isBoundaryNodeKind(def.name)) {
-      const boundaryType = def.name === BOUNDARY_NODE_KINDS.input ? 'input'
-        : def.name === BOUNDARY_NODE_KINDS.output ? 'output'
+    if (isBoundaryNodeKind(defKey(def))) {
+      const boundaryType = defKey(def) === BOUNDARY_NODE_KINDS.input ? 'input'
+        : defKey(def) === BOUNDARY_NODE_KINDS.output ? 'output'
           : 'prop';
       dispatch({ type: 'ADD_BOUNDARY_NODE', boundaryType, position: canvasPosition });
     } else {

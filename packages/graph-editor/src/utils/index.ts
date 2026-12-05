@@ -10,7 +10,6 @@ export {
   cwdToPath,
   deriveBoundaryPorts,
   deriveBoundaryProps,
-  ensureDerivedPorts,
   findNodeAtPath,
   generateNodeId,
   getChildCwd,
@@ -19,8 +18,6 @@ export {
   getNodesAtScope,
   getParentCwd,
   isRootCwd,
-  migrateLegacyGraph,
-  prepareForStorage,
   updateEdgesAtScope,
   updateNodesAtScope,
 } from './graphTransform';

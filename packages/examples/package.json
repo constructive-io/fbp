@@ -19,7 +19,7 @@
     "test": "jest"
   },
   "dependencies": {
-    "@fbp/types": "workspace:*"
+    "@fbp/spec": "workspace:*"
   },
   "devDependencies": {
     "@fbp/evaluator": "workspace:*",

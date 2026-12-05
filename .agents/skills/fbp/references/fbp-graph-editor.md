@@ -19,7 +19,7 @@ pnpm add @fbp/graph-editor
 
 ```tsx
 import { GraphEditor } from '@fbp/graph-editor';
-import type { Graph, NodeDefinition } from '@fbp/types';
+import type { Graph, NodeDefinition } from '@fbp/spec';
 
 const graph: Graph = {
   name: 'my-graph',
@@ -151,7 +151,7 @@ interface GraphEditorProps {
 ```tsx
 import { useState } from 'react';
 import { GraphEditor } from '@fbp/graph-editor';
-import type { Graph } from '@fbp/types';
+import type { Graph } from '@fbp/spec';
 
 const initialGraph: Graph = {
   name: 'calculator',
