@@ -410,6 +410,8 @@ function openGraph(
     if (isSubnetType(node.type)) {
       // The interface is derived from the boundary nodes inside the subnet.
       const children = node.nodes ?? [];
+      const problem = node.type === FOR_EACH ? forEachProblem(node) : undefined;
+      if (problem) throw new Error(problem);
       const { inputs: inputPorts, outputs: outputPorts } = derivePorts(node);
 
       // Collect inputs for the subnet by evaluating upstream nodes
@@ -472,8 +474,6 @@ function openGraph(
       const subnetOutputs: Record<string, any> = {};
 
       if (node.type === FOR_EACH) {
-        const problem = forEachProblem(node);
-        if (problem) throw new Error(problem);
         const { [FOR_EACH_ITEMS]: items, ...wired } = subnetInputs;
         if (!Array.isArray(items)) {
           throw new Error(`core:forEach "${nodeName}": items must be an array (received ${items === null ? 'null' : typeof items})`);

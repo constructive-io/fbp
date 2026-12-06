@@ -206,6 +206,7 @@ describe('core:forEach', () => {
     const clash = stamp([]);
     clash.nodes[2].nodes!.push(param('seed'));
     expect(validateGraph(clash, { definitions })).toEqual([expect.objectContaining({ code: 'INVALID_FOR_EACH', node: 'each' })]);
+    return expect(run(clash)).rejects.toThrow(/promotes a parameter named like its own prop/);
   });
 
   it('starts as a graph that hands each item back', async () => {
