@@ -99,10 +99,13 @@ export function refEdges(
     for (const prop of holder.props ?? []) {
       if (!isRef(prop.value) || isBoundaryDefault(holder, prop.name)) continue;
       // A typed value on an input that is wired is never read, unless the type also declares a prop of that name.
+      // A subnet declares the props its graphProps name.
       if (
-        wiring && holder.type !== SUBNET &&
+        wiring &&
         wires.some(wire => wire.dst.node === holder.name && wire.dst.port === prop.name) &&
-        !wiring.declaresProp(holder.context || context, holder.type, prop.name)
+        !(holder.type === SUBNET
+          ? holder.nodes?.some(n => n.type === GRAPH_PROP && boundaryName(n) === prop.name)
+          : wiring.declaresProp(holder.context || context, holder.type, prop.name))
       ) continue;
       for (const sibling of follow(prop.value, holderScope, [])) {
         edges.push({ src: { node: sibling, port: 'value' }, dst: { node: dependent, port: prop.name } });
