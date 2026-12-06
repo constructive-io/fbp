@@ -39,6 +39,22 @@ type GraphValues = Pick<EvaluateOptions, 'definitions' | 'inputs' | 'props'> & {
   shared?: { names: Set<string>; cache: Map<string, Record<string, any>> };
 };
 
+/** True for a volatile node, and for a subnet or a definition graph that holds one at any depth. */
+function isVolatile(
+  node: Node, graphContext: string, defMap: Map<string, NodeDefinitionWithImpl>, seen = new Set<string>()
+): boolean {
+  const context = node.context || graphContext;
+  if (node.nodes) return node.nodes.some(child => isVolatile(child, context, defMap, seen));
+  const key = typeKey(context, node.type);
+  const definition = defMap.get(key);
+  if (!definition) return false;
+  if (definition.volatile === true) return true;
+  if (!definition.graph || seen.has(key)) return false;
+  seen.add(key);
+  const inner = definition.graph.context || definition.context || context;
+  return (definition.graph.nodes ?? []).some(child => isVolatile(child, inner, defMap, seen));
+}
+
 /**
  * The inner nodes of a `core:forEach` that give the same result for every item, so run once:
  * every node that reads no iteration value, no promoted parameter and no volatile node, by edge or reference.
@@ -420,7 +436,8 @@ function openGraph(
               return {};
             }
             if (Array.isArray(subnetInputs[FOR_EACH_ITEMS]) && subnetInputs[FOR_EACH_ITEMS].length === 0) {
-              const empty = Object.fromEntries(outputPorts.map(port => [port.name, []]));
+              const empty: Record<string, any> = {};
+              for (const port of outputPorts) empty[port.name] = [];
               cache.set(nodeName, empty);
               return empty;
             }
@@ -467,7 +484,7 @@ function openGraph(
         const names = itemIndependent(
           children,
           [...inner.edges, ...refEdges(children, [...scopePath, nodeName], wiringOf(inner.edges, innerContext, defMap))],
-          child => defMap.get(typeKey(child.context || innerContext, child.type))?.volatile === true
+          child => isVolatile(child, innerContext, defMap)
         );
         const sharedByItems = { names, cache: new Map<string, Record<string, any>>() };
         const keys = new Set<string>();

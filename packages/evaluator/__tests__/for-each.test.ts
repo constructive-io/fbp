@@ -65,11 +65,17 @@ const definitions: NodeDefinitionWithImpl[] = [
     }
   }
 ];
+let ticks = 0;
+definitions.push(
+  { context: 'js', category: 'test', name: 'fail', outputs: [{ name: 'value' }], impl: () => { throw new Error('pulled'); } },
+  { context: 'js', category: 'test', name: 'tick', volatile: true, outputs: [{ name: 'value' }], impl: () => ({ value: ++ticks }) }
+);
 const run = (graph: Graph, outputPort = 'top') => evaluate(graph, { definitions, outputNode: 'each', outputPort });
 
 describe('core:forEach', () => {
   beforeEach(() => {
     counted = 0;
+    ticks = 0;
   });
 
   it('runs its graph once per item, in order, and gives each output as a list', async () => {
@@ -116,6 +122,26 @@ describe('core:forEach', () => {
     expect(await run(stamp([]))).toEqual([]);
     expect(await run(stamp([]), 'shared')).toEqual([]);
     expect(counted).toBe(0);
+  });
+
+  it('pulls no other input when the list is empty', async () => {
+    const graph = stamp([]);
+    graph.nodes[1] = { name: 'base', type: 'test:fail' };
+    expect(await run(graph)).toEqual([]);
+  });
+
+  it('runs a subnet that holds a volatile node once per item', async () => {
+    const graph = stamp([{}, {}, {}], []);
+    const each = graph.nodes[2];
+    each.nodes = each.nodes!.filter(n => n.name !== 'lift');
+    each.nodes.push({
+      name: 'lift',
+      type: 'core:subnet',
+      nodes: [{ name: 'tick', type: 'test:tick' }, output('value')],
+      edges: [wire('tick', 'value', 'out_value', 'value')]
+    });
+    each.edges = each.edges!.filter(e => e.dst.node !== 'lift');
+    expect(await run(graph, 'shared')).toEqual([1, 2, 3]);
   });
 
   it('names the item and the parameter when a value has the wrong type or is missing', async () => {
