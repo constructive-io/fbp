@@ -176,6 +176,19 @@ describe('references that loop through a subnet', () => {
     await expect(run(graph, 'sub')).rejects.toThrow('contains a cycle: x -> y -> x');
   });
 
+  it('a loop an output reaches through a `.prop` reference is a cycle, in a subnet with a slash in its name too', async () => {
+    for (const name of ['sub', 'a/b']) {
+      const sub = subnet(name, './x.value');
+      sub.nodes!.push(
+        { name: 'x', type: 'const:number', props: [{ name: 'value', value: { ref: './y' } }] },
+        { name: 'y', type: 'const:number', props: [{ name: 'value', value: { ref: './x' } }] }
+      );
+      const graph = page([sub]);
+      expect(cyclesOf(graph)).toEqual([[`${name}/y`, `${name}/x`, `${name}/y`]]);
+      await expect(run(graph, name)).rejects.toThrow('contains a cycle: y -> x -> y');
+    }
+  });
+
   it('checks deeply nested subnets once each', async () => {
     let nested = subnet('level0', '');
     nested = { ...nested, nodes: nested.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 1 }] } : n)) };
