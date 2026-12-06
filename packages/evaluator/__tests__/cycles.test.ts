@@ -115,9 +115,10 @@ describe('validateGraph with cycles', () => {
           type: 'core:subnet',
           nodes: [
             { name: 'p', type: 'math:add' },
-            { name: 'q', type: 'math:add' }
+            { name: 'q', type: 'math:add' },
+            { name: 'out', type: 'core:graphOutput' }
           ],
-          edges: [edge('p', 'q', 'sum', 'a'), edge('q', 'p', 'sum', 'a')]
+          edges: [edge('p', 'q', 'sum', 'a'), edge('q', 'p', 'sum', 'a'), edge('q', 'out', 'sum', 'value')]
         }
       ],
       edges: []

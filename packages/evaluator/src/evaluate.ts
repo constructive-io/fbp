@@ -148,6 +148,16 @@ function pulled(nodes: Node[], edges: Edge[]): Set<string> {
   return read;
 }
 
+/**
+ * The nodes and edges a graph's cycle check covers. Inside a subnet or digital asset only the nodes
+ * its outputs pull are ever evaluated, so the rest cannot loop; in the root graph any node can be asked for.
+ */
+export function cycleScope(nodes: Node[], edges: Edge[], nested: boolean): [string[], Edge[]] {
+  if (!nested) return [nodes.map(n => n.name), edges];
+  const read = pulled(nodes, edges);
+  return [nodes.filter(n => read.has(n.name)).map(n => n.name), edges];
+}
+
 /** What `refEdges` needs to tell a typed value that a wire overrides from one that is read. */
 export interface Wiring {
   /** The edges and context of the scope the nodes live in. */
@@ -193,10 +203,11 @@ function openGraph(
     defMap.set(definitionKey(def), def);
   }
 
-  const cycle = findCycle(
-    graph.nodes.map(n => n.name),
-    [...graph.edges, ...refEdges(graph.nodes, scopePath, wiringOf(graph.edges, graph.context || '', defMap))]
-  );
+  const cycle = findCycle(...cycleScope(
+    graph.nodes,
+    [...graph.edges, ...refEdges(graph.nodes, scopePath, wiringOf(graph.edges, graph.context || '', defMap))],
+    scopePath.length > 0 || assetPath.length > 0
+  ));
   if (cycle) {
     throw new Error(`Graph "${graph.name}" contains a cycle: ${formatCycle(cycle)}`);
   }
