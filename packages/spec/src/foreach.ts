@@ -135,8 +135,8 @@ export function emptyForEach(name: string): Node {
     name,
     type: FOR_EACH,
     nodes: [
-      { name: 'item', type: GRAPH_INPUT, meta: { x: 0, y: 0 }, props: [{ name: 'portName', value: 'item' }] },
-      { name: 'result', type: GRAPH_OUTPUT, meta: { x: 360, y: 0 }, props: [{ name: 'portName', value: 'result' }] }
+      { name: 'item', type: GRAPH_INPUT, meta: { x: 160, y: 160 }, props: [{ name: 'portName', value: 'item' }] },
+      { name: 'result', type: GRAPH_OUTPUT, meta: { x: 520, y: 160 }, props: [{ name: 'portName', value: 'result' }] }
     ],
     edges: [{ src: { node: 'item', port: 'value' }, dst: { node: 'result', port: 'value' } }]
   };
