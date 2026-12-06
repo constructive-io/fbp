@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.2](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@2.1.1...@fbp/evaluator@2.1.2) (2026-12-06)
+
+### Bug Fixes
+
+- **evaluator:** a default on a subnet input or parameter is not a dependency ([#28](https://github.com/constructive-io/fbp/issues/28)) ([4b0f1b1](https://github.com/constructive-io/fbp/commit/4b0f1b1f0f0842f8fa7d758042fa7740ff880198))
+- **evaluator:** nodes no graph output reads never create a cycle ([#29](https://github.com/constructive-io/fbp/issues/29)) ([0f82ff7](https://github.com/constructive-io/fbp/commit/0f82ff79b9d3ec28cb0da53344c84f52cc078f9c))
+
 ## [2.1.1](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@2.0.0...@fbp/evaluator@2.1.1) (2026-12-05)
 
 ### Bug Fixes
