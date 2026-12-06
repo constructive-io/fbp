@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.1.2](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@2.1.1...@fbp/graph-editor@2.1.2) (2026-12-06)
+
+**Note:** Version bump only for package @fbp/graph-editor
+
 ## [2.1.1](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@2.0.0...@fbp/graph-editor@2.1.1) (2026-12-05)
 
 ### Features

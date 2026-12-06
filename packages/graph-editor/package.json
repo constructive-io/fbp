@@ -1,6 +1,6 @@
 {
   "name": "@fbp/graph-editor",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "FBP visual graph editor — execution state visualization and rich function cards",
   "author": "Constructive <developers@constructive.io>",
   "license": "MIT",

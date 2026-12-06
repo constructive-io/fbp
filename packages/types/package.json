@@ -1,6 +1,6 @@
 {
   "name": "@fbp/types",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "Flow-Based Programming graph types, re-exported from @fbp/spec",
   "main": "index.js",
