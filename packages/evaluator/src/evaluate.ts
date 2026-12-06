@@ -413,6 +413,18 @@ function openGraph(
               absentInputs.add(inputPort.name);
             }
           }
+          // A forEach with no list to run over pulls nothing else: `items` is its first port.
+          if (node.type === FOR_EACH && inputPort.name === FOR_EACH_ITEMS) {
+            if (absentInputs.has(FOR_EACH_ITEMS)) {
+              cache.set(nodeName, {});
+              return {};
+            }
+            if (Array.isArray(subnetInputs[FOR_EACH_ITEMS]) && subnetInputs[FOR_EACH_ITEMS].length === 0) {
+              const empty = Object.fromEntries(outputPorts.map(port => [port.name, []]));
+              cache.set(nodeName, empty);
+              return empty;
+            }
+          }
         }
       }
       // An unwired input takes the subnet's prop of the same name; the graphInput's default comes after.
@@ -445,11 +457,6 @@ function openGraph(
       if (node.type === FOR_EACH) {
         const problem = forEachProblem(node);
         if (problem) throw new Error(problem);
-        // A forEach on an arm that was not taken does not run, like any node missing a required input.
-        if (absentInputs.has(FOR_EACH_ITEMS)) {
-          cache.set(nodeName, {});
-          return {};
-        }
         const { [FOR_EACH_ITEMS]: items, ...wired } = subnetInputs;
         if (!Array.isArray(items)) {
           throw new Error(`core:forEach "${nodeName}": items must be an array (received ${items === null ? 'null' : typeof items})`);
