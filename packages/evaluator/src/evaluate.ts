@@ -60,16 +60,19 @@ export function refEdges(
   const names = new Set(nodes.map(n => n.name));
   const scope = joinPath(scopePath);
   const edges: Edge[] = [];
-  const find = (segments: string[]): Node | undefined => {
-    if (segments.length <= scopePath.length || scopePath.some((part, i) => segments[i] !== part)) return undefined;
-    let level = nodes;
-    let found: Node | undefined;
-    for (const part of segments.slice(scopePath.length)) {
-      found = level.find(n => n.name === part);
-      if (!found) return undefined;
-      level = found.nodes ?? [];
+  // The node a reference names, as evaluation finds it: in a scope enclosing the holder, matched by joined
+  // path so a name that contains a slash is one name. Scopes above `nodes` are out of reach.
+  const find = (from: string[], owner: string[], name: string): { node: Node; scope: string[] } | undefined => {
+    const path = joinPath(owner);
+    for (let depth = from.length; depth >= scopePath.length; depth--) {
+      const enclosing = from.slice(0, depth);
+      if (joinPath(enclosing) !== path) continue;
+      let level: Node[] | undefined = nodes;
+      for (const part of enclosing.slice(scopePath.length)) level = level?.find(n => n.name === part)?.nodes;
+      const node = level?.find(n => n.name === name);
+      return node && { node, scope: enclosing };
     }
-    return found;
+    return undefined;
   };
   // The siblings a reference reads. A `.prop` reference reads whatever that prop refers to, wired or not.
   const follow = (value: any, from: string[], seen: string[]): string[] => {
@@ -88,18 +91,21 @@ export function refEdges(
     }
     const key = `${target.path}.${target.prop}`;
     if (seen.includes(key)) return [];
-    const held = find(segments);
-    if (held && isBoundaryDefault(held, target.prop)) return [];
-    return follow(held?.props?.find(p => p.name === target.prop)?.value, owner, [...seen, key]);
+    const held = find(from, owner, segments[segments.length - 1]);
+    if (!held || isBoundaryDefault(held.node, target.prop)) return [];
+    return follow(held.node.props?.find(p => p.name === target.prop)?.value, held.scope, [...seen, key]);
   };
   const collect = (holder: Node, holderScope: string[], dependent: string, wires: Edge[], context: string) => {
     for (const prop of holder.props ?? []) {
       if (!isRef(prop.value) || isBoundaryDefault(holder, prop.name)) continue;
       // A typed value on an input that is wired is never read, unless the type also declares a prop of that name.
+      // A subnet declares the props its graphProps name.
       if (
-        wiring && holder.type !== SUBNET &&
+        wiring &&
         wires.some(wire => wire.dst.node === holder.name && wire.dst.port === prop.name) &&
-        !wiring.declaresProp(holder.context || context, holder.type, prop.name)
+        !(holder.type === SUBNET
+          ? holder.nodes?.some(n => n.type === GRAPH_PROP && boundaryName(n) === prop.name)
+          : wiring.declaresProp(holder.context || context, holder.type, prop.name))
       ) continue;
       for (const sibling of follow(prop.value, holderScope, [])) {
         edges.push({ src: { node: sibling, port: 'value' }, dst: { node: dependent, port: prop.name } });
@@ -148,6 +154,16 @@ function pulled(nodes: Node[], edges: Edge[]): Set<string> {
   return read;
 }
 
+/**
+ * The nodes and edges a graph's cycle check covers. Inside a subnet or digital asset only the nodes
+ * its outputs pull are ever evaluated, so the rest cannot loop; in the root graph any node can be asked for.
+ */
+export function cycleScope(nodes: Node[], edges: Edge[], nested: boolean): [string[], Edge[]] {
+  if (!nested) return [nodes.map(n => n.name), edges];
+  const read = pulled(nodes, edges);
+  return [nodes.filter(n => read.has(n.name)).map(n => n.name), edges];
+}
+
 /** What `refEdges` needs to tell a typed value that a wire overrides from one that is read. */
 export interface Wiring {
   /** The edges and context of the scope the nodes live in. */
@@ -193,10 +209,11 @@ function openGraph(
     defMap.set(definitionKey(def), def);
   }
 
-  const cycle = findCycle(
-    graph.nodes.map(n => n.name),
-    [...graph.edges, ...refEdges(graph.nodes, scopePath, wiringOf(graph.edges, graph.context || '', defMap))]
-  );
+  const cycle = findCycle(...cycleScope(
+    graph.nodes,
+    [...graph.edges, ...refEdges(graph.nodes, scopePath, wiringOf(graph.edges, graph.context || '', defMap))],
+    scopePath.length > 0 || assetPath.length > 0
+  ));
   if (cycle) {
     throw new Error(`Graph "${graph.name}" contains a cycle: ${formatCycle(cycle)}`);
   }

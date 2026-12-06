@@ -156,6 +156,57 @@ describe('references that loop through a subnet', () => {
     expect(await run(graph, 'sub')).toEqual({ ref: '/sub' });
   });
 
+  it('inner nodes no subnet output reads never create a cycle, even referring to each other', async () => {
+    const sub = subnet('sub', '');
+    sub.nodes![1].props = [{ name: 'b', value: 3 }];
+    sub.nodes!.push(
+      { name: 'x', type: 'const:number', props: [{ name: 'value', value: { ref: './y' } }] },
+      { name: 'y', type: 'const:number', props: [{ name: 'value', value: { ref: './x' } }] },
+      { name: 'p', type: 'math:add', props: [{ name: 'b', value: 1 }] },
+      { name: 'q', type: 'math:add', props: [{ name: 'b', value: 1 }] }
+    );
+    sub.edges!.push(edge('p', 'sum', 'q', 'a'), edge('q', 'sum', 'p', 'a'));
+    const graph = page([sub]);
+    expect(validateGraph(graph, { definitions: mathDefinitions })).toEqual([]);
+    expect(await run(graph, 'sub')).toBe(6);
+
+    // The same loop is a cycle once an output reads it.
+    sub.nodes![1].props = [{ name: 'b', value: { ref: './x' } }];
+    expect(cyclesOf(graph)).toEqual([['sub/x', 'sub/y', 'sub/x']]);
+    await expect(run(graph, 'sub')).rejects.toThrow('contains a cycle: x -> y -> x');
+  });
+
+  it('a loop an output reaches through a `.prop` reference is a cycle, in a subnet with a slash in its name too', async () => {
+    for (const name of ['sub', 'a/b']) {
+      const sub = subnet(name, './x.value');
+      sub.nodes!.push(
+        { name: 'x', type: 'const:number', props: [{ name: 'value', value: { ref: './y' } }] },
+        { name: 'y', type: 'const:number', props: [{ name: 'value', value: { ref: './x' } }] }
+      );
+      const graph = page([sub]);
+      expect(cyclesOf(graph)).toEqual([[`${name}/y`, `${name}/x`, `${name}/y`]]);
+      await expect(run(graph, name)).rejects.toThrow('contains a cycle: y -> x -> y');
+    }
+  });
+
+  it('a typed value on a subnet input that is wired is never read, so it is no dependency', async () => {
+    for (const name of ['sub', 'a/b']) {
+      const child: Node = { ...subnet('c', ''), props: [{ name: 'in', value: { ref: './c' } }] };
+      child.nodes = child.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 2 }] } : n));
+      const outer: Node = {
+        name,
+        type: 'core:subnet',
+        nodes: [{ name: 'n', type: 'const:number', props: [{ name: 'value', value: 3 }] }, child, { name: 'out', type: 'core:graphOutput' }],
+        edges: [edge('n', 'value', 'c', 'in'), edge('c', 'out', 'out', 'value')]
+      };
+      expect(validateGraph(page([outer]), { definitions: mathDefinitions })).toEqual([]);
+      expect(await run(page([outer]), name)).toBe(6);
+      // The same value is read once the subnet declares a parameter of that name.
+      const declared = { ...outer, nodes: outer.nodes!.map(n => (n === child ? { ...child, nodes: [...child.nodes!, { name: 'in_prop', type: 'core:graphProp', props: [{ name: 'propName', value: 'in' }] }] } : n)) };
+      expect(cyclesOf(page([declared]))).toEqual([[`${name}/c`, `${name}/c`]]);
+    }
+  });
+
   it('checks deeply nested subnets once each', async () => {
     let nested = subnet('level0', '');
     nested = { ...nested, nodes: nested.nodes!.map(n => (n.name === 'times' ? { ...n, props: [{ name: 'b', value: 1 }] } : n)) };
