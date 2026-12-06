@@ -376,11 +376,11 @@ export const flowFilterDef: NodeDefinitionWithImpl = {
   }
 };
 
-/** The ceiling flow:for_each refuses to plan beyond unless a graph raises it. */
+/** The ceiling flow:shards refuses to plan beyond unless a graph raises it. */
 const DEFAULT_MAX_SHARDS = 64;
 
 /**
- * core/flow:for_each - Turn a collection into an ordered, keyed fan-out plan
+ * core/flow:shards - Turn a collection into an ordered, keyed fan-out plan
  *
  * Each element becomes a shard descriptor `{ index, total, item, key }`. The key
  * is a declared field of the element (falling back to its index) because a
@@ -390,9 +390,9 @@ const DEFAULT_MAX_SHARDS = 64;
  * never ran with nothing saying so. `shards` is absent for an empty collection,
  * where `empty` is present instead, so a graph never fans out over nothing.
  */
-export const flowForEachDef: NodeDefinitionWithImpl = {
+export const flowShardsDef: NodeDefinitionWithImpl = {
   context: 'js',
-  name: 'for_each',
+  name: 'shards',
   category: 'flow',
   icon: 'list-ordered',
   inputs: [
@@ -409,13 +409,13 @@ export const flowForEachDef: NodeDefinitionWithImpl = {
   ],
   description: 'Turn a collection into an ordered, keyed fan-out plan',
   impl: (inputs, props) => {
-    const items = requireArray('flow:for_each', inputs.items);
+    const items = requireArray('flow:shards', inputs.items);
     const maxShards = Number(props.max_shards ?? DEFAULT_MAX_SHARDS);
     if (!Number.isFinite(maxShards) || maxShards < 1) {
-      throw new Error(`flow:for_each: max_shards must be a positive number (received ${String(props.max_shards)})`);
+      throw new Error(`flow:shards: max_shards must be a positive number (received ${String(props.max_shards)})`);
     }
     if (items.length > maxShards) {
-      throw new Error(`flow:for_each: ${items.length} items exceeds max_shards ${maxShards} — raise the ceiling or filter the collection first`);
+      throw new Error(`flow:shards: ${items.length} items exceeds max_shards ${maxShards} — raise the ceiling or filter the collection first`);
     }
 
     const keyPath = String(props.key ?? '');
@@ -426,7 +426,7 @@ export const flowForEachDef: NodeDefinitionWithImpl = {
       }
       const keyValue = selectPath(item, keyPath);
       if (keyValue === null || keyValue === undefined || keyValue === '') {
-        throw new Error(`flow:for_each: item ${index} has no value at key path "${keyPath}" — a shard without a stable key cannot be retried`);
+        throw new Error(`flow:shards: item ${index} has no value at key path "${keyPath}" — a shard without a stable key cannot be retried`);
       }
       return { index, total, item, key: String(keyValue) };
     });
@@ -434,7 +434,7 @@ export const flowForEachDef: NodeDefinitionWithImpl = {
     const keys = shards.map((shard) => shard.key);
     const duplicate = keys.find((key, index) => keys.indexOf(key) !== index);
     if (duplicate !== undefined) {
-      throw new Error(`flow:for_each: key "${duplicate}" appears more than once at key path "${keyPath}" — shard keys must be unique`);
+      throw new Error(`flow:shards: key "${duplicate}" appears more than once at key path "${keyPath}" — shard keys must be unique`);
     }
 
     return total === 0
@@ -638,7 +638,7 @@ export const coreDefinitions: NodeDefinitionWithImpl[] = [
   flowSwitchDef,
   flowMergeDef,
   flowFilterDef,
-  flowForEachDef,
+  flowShardsDef,
   flowCoerceDef,
   stringTemplateDef,
   stringConcatDef

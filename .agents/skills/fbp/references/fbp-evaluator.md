@@ -191,3 +191,7 @@ const mathNodes: NodeDefinitionWithImpl[] = [
 2. Always provide default values in `impl` functions for missing inputs
 3. Keep node implementations pure — no side effects
 4. Use `multi: true` for ports that should accept multiple connections
+
+## For each
+
+A `core:forEach` node runs the graph inside it once per item of its `items` input, in order, and each output is a list with one value per item. Promoted parameters take each item's field or attribute of the same name; `item`, `index`, `total`, `key` and `seed` are `core:graphInput` names set per item. Inner nodes that read none of these run once and are shared. See the spec reference for the full rules. `flow:shards` (formerly `flow:for_each`) is different: it only turns a list into a keyed fan-out plan for a host to schedule.

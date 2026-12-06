@@ -17,7 +17,7 @@
  */
 
 import { getNode, getNodes, insertNode, updateNodeAtPath } from './api';
-import { definitionKey, definitionType, findDefinition, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions, SUBNET } from './definitions';
+import { definitionKey, definitionType, findDefinition, FOR_EACH, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions, SUBNET } from './definitions';
 import { getParentPath, isRootPath, joinPath, parsePath } from './path';
 import { findRefs, isRef, movedPath, plainValue, relativeRef, resolveRef, rewriteRefs, storedValue } from './refs';
 import type { Edge, Graph, Node, NodeDefinition, PortDef, PropDef, PropValue } from './types';
@@ -42,6 +42,27 @@ export interface SubnetInterface {
   outputs: PortDef[];
   props: PropDef[];
 }
+
+/** The input of a `core:forEach` that carries the list it runs over. */
+export const FOR_EACH_ITEMS = 'items';
+
+/**
+ * The `core:graphInput` names a `core:forEach` sets for each item instead of taking from a wire:
+ * the item, its zero-based position, the number of items, its stable key, and a seed derived
+ * from the node's `seed` prop and the position.
+ */
+export const ITERATION_NAMES: readonly string[] = ['item', 'index', 'total', 'key', 'seed'];
+
+export function isIterationName(name: string): boolean {
+  return ITERATION_NAMES.includes(name);
+}
+
+/** The props a `core:forEach` has of its own, beside the parameters its graph promotes. */
+export const FOR_EACH_PROPS: readonly PropDef[] = [
+  { name: 'seed', type: 'number', group: 'For each', description: 'Seed each item\'s `seed` is derived from; unset, there is no `seed`' },
+  { name: 'key', type: 'string', group: 'For each', description: 'Path of the field that keys an item; unset, its position does' },
+  { name: 'bind', type: 'json', group: 'For each', description: 'Parameter name to item path, for a parameter not named like the item field it takes' }
+];
 
 const PORT_FIELDS = ['schema', 'multi', 'optional', 'description'] as const;
 const PROP_FIELDS = [
@@ -86,16 +107,32 @@ export function isSubnet(node: NodeLike): boolean {
   return Array.isArray(node.nodes);
 }
 
-/** Ports of a subnet (or graph), read from its `core:graphInput` and `core:graphOutput` nodes. */
+/**
+ * Ports of a subnet (or graph), read from its `core:graphInput` and `core:graphOutput` nodes.
+ *
+ * A `core:forEach` takes `items` first. Its iteration values (`item`, `index`, `total`, `key`,
+ * `seed`) are set per item, so they are not ports, and each output is a list with one value per item.
+ */
 export function derivePorts(scope: ScopeLike): { inputs: PortDef[]; outputs: PortDef[] } {
+  const inputs = boundaries(scope, GRAPH_INPUT).map(portOf);
+  const outputs = boundaries(scope, GRAPH_OUTPUT).map(portOf);
+  if ((scope as NodeLike).type !== FOR_EACH) return { inputs, outputs };
   return {
-    inputs: boundaries(scope, GRAPH_INPUT).map(portOf),
-    outputs: boundaries(scope, GRAPH_OUTPUT).map(portOf)
+    inputs: [
+      { name: FOR_EACH_ITEMS, type: 'json', description: 'The list to run the graph over, one run per item' },
+      ...inputs.filter(port => !isIterationName(port.name))
+    ],
+    outputs: outputs.map(({ schema: _schema, ...port }) => ({ ...port, type: 'json' }))
   };
 }
 
 /** Parameters of a subnet (or graph), read from its `core:graphProp` nodes, in panel order. */
 export function derivePropDefinitions(scope: ScopeLike): PropDef[] {
+  const promoted = promotedProps(scope);
+  return (scope as NodeLike).type === FOR_EACH ? [...promoted, ...FOR_EACH_PROPS] : promoted;
+}
+
+function promotedProps(scope: ScopeLike): PropDef[] {
   return boundaries(scope, GRAPH_PROP).map(({ node, props }) => {
     const def: PropDef = { name: boundaryName(node) };
     if (props.dataType !== undefined) def.type = props.dataType;

@@ -5,7 +5,7 @@ import type { ExampleFlow } from '../types';
  *
  * `flow:filter` narrows the collection by the same declared predicate a branch
  * uses, applied to a field of each row (`conclusion eq failure`), and
- * `flow:for_each` turns what survived into an ordered plan — one
+ * `flow:shards` turns what survived into an ordered plan — one
  * `{ index, total, item, key }` descriptor per failure, keyed by the check's
  * name so a re-run addresses the same shard rather than a position in a list
  * that may have moved.
@@ -22,7 +22,7 @@ import type { ExampleFlow } from '../types';
  */
 export const failedCheckFanout: ExampleFlow = {
   id: 'failed-check-fanout',
-  name: 'Fan out over failed checks (filter → for_each)',
+  name: 'Fan out over failed checks (filter → shards)',
   description:
     'Narrow a batch of checks to the failures and plan one keyed shard each — and take the empty path when every check passed.',
   runtime: 'local',
@@ -48,7 +48,7 @@ export const failedCheckFanout: ExampleFlow = {
       },
       {
         name: 'foreach1',
-        type: 'flow:for_each',
+        type: 'flow:shards',
         meta: { x: 800, y: 100 },
         props: [{ name: 'key', type: 'string', value: 'name' }],
       },

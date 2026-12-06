@@ -1,3 +1,4 @@
+import { derivePorts, FOR_EACH } from '@fbp/spec';
 import type { Node, PortDef } from '@fbp/spec';
 import React, { useCallback, useRef, useState } from 'react';
 
@@ -17,6 +18,16 @@ export function deriveBoundaryPorts(nodes: Node[], type: 'input' | 'output'): Po
       const portType = getDataTypeFromBoundary(n);
       return { name: portName, type: portType };
     });
+}
+
+/**
+ * Ports of a node that holds a graph. A `core:forEach` takes `items` first and
+ * keeps its iteration values (item, index, total, key, seed) off its ports.
+ */
+export function subnetPorts(node: Node, type: 'input' | 'output'): PortDef[] {
+  if (node.type !== FOR_EACH) return deriveBoundaryPorts(node.nodes || [], type);
+  const ports = derivePorts(node);
+  return (type === 'input' ? ports.inputs : ports.outputs).map(port => ({ ...port, type: port.type || 'any' }));
 }
 
 // Standard compact node dimensions
@@ -71,10 +82,10 @@ export function GraphNode({ node, onStartConnect, onEndConnect }: GraphNodeProps
 
   // For subnets, derive inputs/outputs from boundary nodes inside
   const inputs = isSubnet 
-    ? deriveBoundaryPorts(node.nodes || [], 'input')
+    ? subnetPorts(node, 'input')
     : (definition?.inputs || []);
   const outputs = isSubnet 
-    ? deriveBoundaryPorts(node.nodes || [], 'output')
+    ? subnetPorts(node, 'output')
     : (definition?.outputs || []);
 
   const x = node.meta?.x || 0;
@@ -545,7 +556,7 @@ export function GraphNode({ node, onStartConnect, onEndConnect }: GraphNodeProps
           fontSize={10}
           fontFamily="system-ui, sans-serif"
         >
-          subnet
+          {node.type === FOR_EACH ? 'for each' : 'subnet'}
         </text>
       )}
 
@@ -637,7 +648,7 @@ export function getNodePortPosition(
   const isSubnet = node.nodes && node.nodes.length > 0;
   const isRich = definition?.category === 'functions';
   const ports = isSubnet
-    ? deriveBoundaryPorts(node.nodes || [], isOutput ? 'output' : 'input')
+    ? subnetPorts(node, isOutput ? 'output' : 'input')
     : isOutput
       ? (definition?.outputs || [])
       : (definition?.inputs || []);

@@ -203,11 +203,11 @@ const flowFilter: InlineImplFn = (inputs, props) => {
   return outputs;
 };
 
-/** The ceiling flow:for_each refuses to plan beyond unless a graph raises it. */
+/** The ceiling flow:shards refuses to plan beyond unless a graph raises it. */
 const DEFAULT_MAX_SHARDS = 64;
 
 /**
- * flow:for_each — turn a collection into an ordered, keyed fan-out plan.
+ * flow:shards — turn a collection into an ordered, keyed fan-out plan.
  *
  * The plan is the node's product: each element becomes a shard descriptor
  * `{ index, total, item, key }`, which is what a downstream node needs whether
@@ -223,14 +223,14 @@ const DEFAULT_MAX_SHARDS = 64;
  * Exceeding `max_shards` fails the node rather than truncating the plan: a
  * silently short plan is work that never ran and nothing that says so.
  */
-const flowForEach: InlineImplFn = (inputs, props) => {
-  const items = requireArray('flow:for_each', inputs.items);
+const flowShards: InlineImplFn = (inputs, props) => {
+  const items = requireArray('flow:shards', inputs.items);
   const maxShards = Number(props.max_shards ?? DEFAULT_MAX_SHARDS);
   if (!Number.isFinite(maxShards) || maxShards < 1) {
-    throw new Error(`flow:for_each: max_shards must be a positive number (received ${String(props.max_shards)})`);
+    throw new Error(`flow:shards: max_shards must be a positive number (received ${String(props.max_shards)})`);
   }
   if (items.length > maxShards) {
-    throw new Error(`flow:for_each: ${items.length} items exceeds max_shards ${maxShards} — raise the ceiling or filter the collection first`);
+    throw new Error(`flow:shards: ${items.length} items exceeds max_shards ${maxShards} — raise the ceiling or filter the collection first`);
   }
 
   const keyPath = String(props.key ?? '');
@@ -241,7 +241,7 @@ const flowForEach: InlineImplFn = (inputs, props) => {
     }
     const keyValue = selectPath(item, keyPath);
     if (keyValue === null || keyValue === undefined || keyValue === '') {
-      throw new Error(`flow:for_each: item ${index} has no value at key path "${keyPath}" — a shard without a stable key cannot be retried`);
+      throw new Error(`flow:shards: item ${index} has no value at key path "${keyPath}" — a shard without a stable key cannot be retried`);
     }
     return { index, total, item, key: String(keyValue) };
   });
@@ -249,7 +249,7 @@ const flowForEach: InlineImplFn = (inputs, props) => {
   const keys = shards.map((shard) => shard.key);
   const duplicate = keys.find((key, index) => keys.indexOf(key) !== index);
   if (duplicate !== undefined) {
-    throw new Error(`flow:for_each: key "${duplicate}" appears more than once at key path "${keyPath}" — shard keys must be unique`);
+    throw new Error(`flow:shards: key "${duplicate}" appears more than once at key path "${keyPath}" — shard keys must be unique`);
   }
 
   return total === 0
@@ -266,7 +266,7 @@ export const flowAdapter: InlineAdapter = {
     { taskIdentifier: 'flow:switch', impl: flowSwitch },
     { taskIdentifier: 'flow:merge', impl: flowMerge },
     { taskIdentifier: 'flow:filter', impl: flowFilter },
-    { taskIdentifier: 'flow:for_each', impl: flowForEach },
+    { taskIdentifier: 'flow:shards', impl: flowShards },
   ],
 };
 

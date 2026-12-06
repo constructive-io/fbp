@@ -1,4 +1,5 @@
 import {
+  FOR_EACH,
   checkTypes, definitionKey, definitionType, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions,
   indexDefinitions, isNodeType, parseType, structuralDefinitions, SUBNET
 } from '../src';
@@ -10,8 +11,8 @@ const def = (context: string, category: string, name: string, graph?: Graph): No
 
 describe('node types and definition identity', () => {
   it('every type is category:name, the structural ones included', () => {
-    expect([SUBNET, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP]).toEqual([
-      'core:subnet', 'core:graphInput', 'core:graphOutput', 'core:graphProp'
+    expect([SUBNET, FOR_EACH, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP]).toEqual([
+      'core:subnet', 'core:forEach', 'core:graphInput', 'core:graphOutput', 'core:graphProp'
     ]);
     expect(parseType('math:add')).toEqual({ category: 'math', name: 'add' });
     expect(definitionType(def('js', 'math', 'add'))).toBe('math:add');
@@ -28,7 +29,7 @@ describe('node types and definition identity', () => {
     expect(() => indexDefinitions([def('', 'math', 'add')])).toThrow('needs a context');
     // core is the format's own category
     expect(() => indexDefinitions([def('js', 'core', 'mine')])).toThrow('reserved');
-    expect(indexDefinitions(structuralDefinitions('js')).size).toBe(4);
+    expect(indexDefinitions(structuralDefinitions('js')).size).toBe(5);
   });
 
   it('definitions nested in a definition graph are hoisted into the one root table', () => {
