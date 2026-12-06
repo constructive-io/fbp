@@ -388,9 +388,6 @@ importers:
       '@fbp/tree':
         specifier: workspace:*
         version: link:../tree/dist
-      schema-typescript:
-        specifier: ^0.14.4
-        version: 0.14.4
     devDependencies:
       ajv:
         specifier: ^8.17.1
@@ -398,6 +395,9 @@ importers:
       makage:
         specifier: 0.1.9
         version: 0.1.9
+      schema-typescript:
+        specifier: ^0.14.4
+        version: 0.14.4
     publishDirectory: dist
 
   packages/state:

@@ -36,11 +36,11 @@
     "spec"
   ],
   "dependencies": {
-    "@fbp/tree": "workspace:*",
-    "schema-typescript": "^0.14.4"
+    "@fbp/tree": "workspace:*"
   },
   "devDependencies": {
     "ajv": "^8.17.1",
-    "makage": "0.1.9"
+    "makage": "0.1.9",
+    "schema-typescript": "^0.14.4"
   }
 }
