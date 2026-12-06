@@ -117,13 +117,39 @@ graph = unpromoteParam(graph, '/pricing', 'rate');  // inner node keeps 0.5
 const definition = subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' });
 ```
 
+### For each: a subnet run once per item
+
+`core:forEach` (`FOR_EACH`) is a subnet with one input of its own, `items` (a list). The evaluator runs the graph inside it once per item, in order, and gives each output as a list with one value per item (`null` where an item's output took no value). An empty list gives empty lists.
+
+Inside it, per item:
+
+| Boundary node | Value |
+| --- | --- |
+| `core:graphInput` named `item`, `index`, `total`, `key` or `seed` | The item, its zero-based position, the number of items, its key (its position, or the field the `key` prop names, which must be unique) and a seed. These are not ports of the forEach. |
+| Any other `core:graphInput` | The wire from outside, the same for every item. |
+| `core:graphProp` | The item's field of that name, else `item.attributes[name]`, else the value set on the forEach node, else the default. The `bind` prop (`{ floors: 'attributes.levels' }`) names another path of the item for a parameter. |
+
+`seed` exists only when the forEach has a `seed` prop (a safe integer); each item's seed is `itemSeed(seed, index)`, an unsigned 32-bit hash that is the same in every host. A required parameter with no value, or a `number`, `string` or `boolean` parameter given another type, is an error naming the item and the parameter. `seed`, `key` and `bind` are the forEach's own props, so its graph may not promote a parameter with one of those names.
+
+Nodes are pure, so an inner node that reads no iteration value, no parameter and no `volatile` node gives the same result for every item and is run once. A forEach may hold another, and the cycle and reference rules are those of a subnet.
+
+A copy stamp is this pattern: `items` is a list of points, the inner graph builds one thing, and each point's attributes are the parameters of that build.
+
+```ts
+import { derivePorts, emptyForEach, FOR_EACH, itemSeed } from '@fbp/spec';
+
+const each = emptyForEach('each');   // { type: 'core:forEach', nodes: [item -> result] }
+derivePorts(each);                   // { inputs: [{ name: 'items' }], outputs: [{ name: 'result' }] }
+itemSeed(42, 3);                     // the seed item 3 gets under seed 42
+```
+
 ### Node types and definition identity
 
 One rule for every consumer (stores, evaluators, editors):
 
 - A definition's identity is `(context, category, name)`. `context` says where it runs (`js`, `web`, `audio`, ...); none of the three may contain `:` or whitespace.
 - A node's `type` is always `category:name`, built-ins included. It names the definition with that category and name in the node's effective context (its own `context`, else the nearest enclosing one). A bare name such as `subnet` or `add` is not a type.
-- The format itself defines four structural types, in every context: `core:subnet`, `core:graphInput`, `core:graphOutput` and `core:graphProp` (`SUBNET`, `GRAPH_INPUT`, `GRAPH_OUTPUT`, `GRAPH_PROP`). The `core` category is reserved for them.
+- The format itself defines five structural types, in every context: `core:subnet`, `core:forEach`, `core:graphInput`, `core:graphOutput` and `core:graphProp` (`SUBNET`, `FOR_EACH`, `GRAPH_INPUT`, `GRAPH_OUTPUT`, `GRAPH_PROP`). The `core` category is reserved for them.
 - A stored graph has one `definitions` table, at its root. Definitions found inside a definition's own graph are hoisted into it (`hoistDefinitions`), on store and when an evaluator loads the graph. Definitions are data in that table, not nodes and not a context of their own.
 - A host's built-ins are `NodeDefinition`s of the same shape, one set per context, handed to the evaluator beside the stored table.
 - A node's `name` is only its address in its parent scope. It never finds a type.

@@ -17,8 +17,8 @@
  */
 
 import { FOR_EACH, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP } from './definitions';
-import { boundaryName, FOR_EACH_PROPS } from './subnet';
 import type { NodeLike } from './subnet';
+import { boundaryName, FOR_EACH_PROPS } from './subnet';
 import type { Node, PropDef } from './types';
 
 /** Thrown for an item a `core:forEach` cannot run on; the message names the item and what is wrong. */

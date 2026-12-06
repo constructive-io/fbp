@@ -81,7 +81,7 @@ Auto-generated from `PropDefinition`. When a node is selected, its properties ar
 
 ### Subgraph Navigation
 
-- Enter to dive into a selected subnet
+- Enter to dive into a selected subnet or for-each (`core:forEach`, added from the palette; it shows `items` as its first input)
 - U to go up from a subnet
 
 ## Keyboard Shortcuts

@@ -180,7 +180,23 @@ graph = unpromoteParam(graph, '/pricing', 'rate');
 subnetToDefinition(subnet, { context: 'js', category: 'shop', name: 'pricing' }); // digital asset
 ```
 
-**Types and identity.** A definition's identity is `(context, category, name)`; every node `type` is `category:name` (never a bare name), looked up in the node's effective context. The structural types are `core:subnet`, `core:graphInput`, `core:graphOutput`, `core:graphProp` (`SUBNET`, `GRAPH_INPUT`, `GRAPH_OUTPUT`, `GRAPH_PROP`), and `core` is reserved for them. A stored graph has one root `definitions` table (`hoistDefinitions` moves nested ones up). A node's `name` never finds a type. Duplicate identities and unknown types are errors before evaluation (`checkTypes`, `assertTypes`; helpers `parseType`, `definitionType`, `definitionKey`, `isNodeType`, `isStructuralType`, `isBoundaryType`).
+**For each.** `core:forEach` (`FOR_EACH`) is a subnet with one input of its own, `items` (a list). The evaluator runs the graph inside it once per item, in order, and gives each output as a list with one value per item (`null` where an item's output took no value). An empty list gives empty lists.
+
+Inside it, per item:
+
+| Boundary node | Value |
+| --- | --- |
+| `core:graphInput` named `item`, `index`, `total`, `key` or `seed` | The item, its zero-based position, the number of items, its key (its position, or the field the `key` prop names, which must be unique) and a seed. These are not ports of the forEach. |
+| Any other `core:graphInput` | The wire from outside, the same for every item. |
+| `core:graphProp` | The item's field of that name, else `item.attributes[name]`, else the value set on the forEach node, else the default. The `bind` prop (`{ floors: 'attributes.levels' }`) names another path of the item for a parameter. |
+
+`seed` exists only when the forEach has a `seed` prop (a safe integer); each item's seed is `itemSeed(seed, index)`, an unsigned 32-bit hash that is the same in every host. A required parameter with no value, or a `number`, `string` or `boolean` parameter given another type, is an error naming the item and the parameter. `seed`, `key` and `bind` are the forEach's own props, so its graph may not promote a parameter with one of those names.
+
+Nodes are pure, so an inner node that reads no iteration value, no parameter and no `volatile` node gives the same result for every item and is run once. A forEach may hold another, and the cycle and reference rules are those of a subnet.
+
+A copy stamp is this pattern: `items` is a list of points, the inner graph builds one thing, and each point's attributes are the parameters of that build.
+
+**Types and identity.** A definition's identity is `(context, category, name)`; every node `type` is `category:name` (never a bare name), looked up in the node's effective context. The structural types are `core:subnet`, `core:forEach`, `core:graphInput`, `core:graphOutput`, `core:graphProp` (`SUBNET`, `FOR_EACH`, `GRAPH_INPUT`, `GRAPH_OUTPUT`, `GRAPH_PROP`), and `core` is reserved for them. A stored graph has one root `definitions` table (`hoistDefinitions` moves nested ones up). A node's `name` never finds a type. Duplicate identities and unknown types are errors before evaluation (`checkTypes`, `assertTypes`; helpers `parseType`, `definitionType`, `definitionKey`, `isNodeType`, `isStructuralType`, `isBoundaryType`).
 
 **Definitions.** `defineSubnet(graph, subnetPath, { context, category, name })` stores the subnet once in `graph.definitions` and replaces it with an instance `{ name, type: 'category:name', props }`; further instances are plain nodes of that type. The evaluator reads `graph.definitions` and runs the definition's inner graph for each instance. `findDefinition(graph, node)` looks an instance's definition up; `instanceToSubnet(graph, nodePath)` turns one instance back into an inline subnet. References inside a definition must stay inside it.
 

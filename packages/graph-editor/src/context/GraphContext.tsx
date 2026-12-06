@@ -1,4 +1,4 @@
-import { boundaryName, definitionType, isNodeType, parseType, structuralDefinitions, SUBNET } from '@fbp/spec';
+import { boundaryName, definitionType, derivePorts, emptyForEach, FOR_EACH, isNodeType, parseType, structuralDefinitions, SUBNET } from '@fbp/spec';
 import type { Edge, Graph, Node, NodeDefinition,PropValue } from '@fbp/spec';
 import React, { createContext, ReactNode,useCallback, useContext, useReducer } from 'react';
 
@@ -37,8 +37,9 @@ export function nextNodeName(nodeType: string, existingNames: string[]): string 
   return `${base}${max + 1}`;
 }
 
-// The structural types, so boundary nodes render their ports
-const BOUNDARY_NODE_DEFINITIONS: NodeDefinition[] = structuralDefinitions('js').filter(d => isBoundaryNodeKind(definitionType(d)));
+// The structural types a user places: boundary nodes (so they render their ports) and the forEach
+const BOUNDARY_NODE_DEFINITIONS: NodeDefinition[] = structuralDefinitions('js')
+  .filter(d => isBoundaryNodeKind(definitionType(d)) || definitionType(d) === FOR_EACH);
 
 // Re-export getEdgeId for backward compatibility
 export { getEdgeId } from '../utils/graphTransform';
@@ -62,7 +63,11 @@ function getNodeHeight(node: Node, definition?: NodeDefinition): number {
   let inputCount = 0;
   let outputCount = 0;
   
-  if (isSubnet) {
+  if (isSubnet && node.type === FOR_EACH) {
+    const ports = derivePorts(node);
+    inputCount = ports.inputs.length;
+    outputCount = ports.outputs.length;
+  } else if (isSubnet) {
     inputCount = (node.nodes || []).filter(n => n.type === BOUNDARY_NODE_KINDS.input).length;
     outputCount = (node.nodes || []).filter(n => n.type === BOUNDARY_NODE_KINDS.output).length;
   } else {
@@ -285,7 +290,11 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
   }
 
   case 'ADD_NODE': {
-    const newGraph = updateNodesAtScope(state.graph, state.cwd, nodes => [...nodes, action.node]);
+    // A new forEach starts with a graph that hands each item back, so it can be dived into.
+    const added = action.node.type === FOR_EACH && !action.node.nodes
+      ? { ...emptyForEach(action.node.name), ...action.node }
+      : action.node;
+    const newGraph = updateNodesAtScope(state.graph, state.cwd, nodes => [...nodes, added]);
     return { ...state, graph: newGraph };
   }
 
