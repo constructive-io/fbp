@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [2.2.0](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@2.1.3...@fbp/evaluator@2.2.0) (2026-12-06)
+
+### Features
+
+- core:forEach runs a subnet once per item; rename flow:for_each to flow:shards ([#31](https://github.com/constructive-io/fbp/issues/31)) ([d5d2bc1](https://github.com/constructive-io/fbp/commit/d5d2bc16274072c2f25fb8d5e456b1396fd4c9c5))
+
 ## [2.1.3](https://github.com/constructive-io/fbp/compare/@fbp/evaluator@2.1.2...@fbp/evaluator@2.1.3) (2026-12-06)
 
 **Note:** Version bump only for package @fbp/evaluator
