@@ -27,7 +27,7 @@ export function deriveBoundaryPorts(nodes: Node[], type: 'input' | 'output'): Po
 export function subnetPorts(node: Node, type: 'input' | 'output'): PortDef[] {
   if (node.type !== FOR_EACH) return deriveBoundaryPorts(node.nodes || [], type);
   const ports = derivePorts(node);
-  return type === 'input' ? ports.inputs : ports.outputs;
+  return (type === 'input' ? ports.inputs : ports.outputs).map(port => ({ ...port, type: port.type || 'any' }));
 }
 
 // Standard compact node dimensions
