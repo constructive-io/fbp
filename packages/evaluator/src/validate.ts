@@ -1,6 +1,6 @@
 import {
-  boundaryName, checkTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, hoistDefinitions, isBoundaryType,
-  isNodeType, plainValue, SUBNET, typeKey, unwiredInput
+  boundaryName, checkTypes, FOR_EACH, forEachProblem, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, hoistDefinitions, isBoundaryType,
+  isNodeType, isForEachProp, isSubnetType, plainValue, typeKey, unwiredInput
 } from '@fbp/spec';
 import type { Edge, Graph, Node, NodeDefinition } from '@fbp/spec';
 
@@ -20,7 +20,8 @@ export type GraphValidationErrorCode =
   | 'INVALID_TYPE'
   | 'UNKNOWN_TYPE'
   | 'DUPLICATE_DEFINITION'
-  | 'INVALID_DEFINITION';
+  | 'INVALID_DEFINITION'
+  | 'INVALID_FOR_EACH';
 
 export interface GraphValidationError {
   code: GraphValidationErrorCode;
@@ -84,7 +85,7 @@ function nodeHasProp(node: Node, propName: string): boolean {
  *    at least one incoming edge, else `MISSING_REQUIRED_INPUT`.
  *  - Each definition prop that is `required` and has no `default` must be
  *    supplied by a node instance prop value, else `MISSING_REQUIRED_PROP`.
- *  - Inline `core:subnet` nodes are checked against their declared interface inputs
+ *  - Inline `core:subnet` and `core:forEach` nodes are checked against their declared interface inputs
  *    and recursed into.
  *  - Digital-asset definitions (definitions carrying an internal `graph`) are
  *    recursed into.
@@ -158,7 +159,7 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
       const nodeConnected = connected.get(node.name) ?? new Set<string>();
 
       // Inline subnet: validate against its declared interface, then recurse.
-      if (node.type === SUBNET) {
+      if (isSubnetType(node.type)) {
         const children = node.nodes ?? [];
         const defaulted = new Set(
           children
@@ -178,6 +179,8 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
         }
         for (const prop of derivePropDefinitions(node)) {
           if (prop.required !== true || prop.default !== undefined) continue;
+          // A forEach parameter may be supplied by each item instead, which only a run can tell.
+          if (node.type === FOR_EACH && !isForEachProp(prop.name)) continue;
           if (!nodeHasProp(node, prop.name)) {
             errors.push({
               code: 'MISSING_REQUIRED_PROP',
@@ -187,6 +190,8 @@ export function validateGraph(graph: Graph, options: ValidateGraphOptions = {}):
             });
           }
         }
+        const problem = node.type === FOR_EACH ? forEachProblem(node) : undefined;
+        if (problem) errors.push({ code: 'INVALID_FOR_EACH', node: qualifiedName, message: problem });
         visit(
           { name: `${node.name}_subnet`, context: node.context || graphContext || undefined, nodes: children, edges: node.edges ?? [] },
           qualifiedName,

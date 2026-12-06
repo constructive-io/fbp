@@ -15,8 +15,12 @@ export const SUBNET = 'core:subnet';
 export const GRAPH_INPUT = 'core:graphInput';
 export const GRAPH_OUTPUT = 'core:graphOutput';
 export const GRAPH_PROP = 'core:graphProp';
+/** A subnet that runs once per item of its `items` input. */
+export const FOR_EACH = 'core:forEach';
 
-export const STRUCTURAL_TYPES: readonly string[] = [SUBNET, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP];
+export const STRUCTURAL_TYPES: readonly string[] = [SUBNET, FOR_EACH, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP];
+/** The structural types that hold an inline graph. */
+export const SUBNET_TYPES: readonly string[] = [SUBNET, FOR_EACH];
 export const BOUNDARY_TYPES: readonly string[] = [GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP];
 
 /** The category the structural types live in. No other definition may use it. */
@@ -29,6 +33,11 @@ export type DefinitionId = Pick<NodeDefinition, 'context' | 'category' | 'name'>
 
 export function isStructuralType(type: string): boolean {
   return STRUCTURAL_TYPES.includes(type);
+}
+
+/** True for `core:subnet` and `core:forEach`: a node type that holds an inline graph. */
+export function isSubnetType(type: string): boolean {
+  return SUBNET_TYPES.includes(type);
 }
 
 export function isBoundaryType(type: string): boolean {
@@ -44,6 +53,11 @@ export function structuralDefinitions(context: string): NodeDefinition[] {
   const value = [{ name: 'value', type: 'any' }];
   return [
     { context, category: CORE_CATEGORY, name: 'subnet', description: 'A node that contains a graph' },
+    {
+      context, category: CORE_CATEGORY, name: 'forEach', icon: 'repeat',
+      inputs: [{ name: 'items', type: 'json' }],
+      description: 'A node that runs the graph it contains once per item'
+    },
     { context, category: CORE_CATEGORY, name: 'graphInput', outputs: value, description: 'An input port of the enclosing graph' },
     { context, category: CORE_CATEGORY, name: 'graphOutput', inputs: value, outputs: value, description: 'An output port of the enclosing graph' },
     { context, category: CORE_CATEGORY, name: 'graphProp', outputs: value, description: 'A parameter of the enclosing graph' }

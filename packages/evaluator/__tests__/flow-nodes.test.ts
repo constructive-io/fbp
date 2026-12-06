@@ -1,7 +1,7 @@
 import type { Graph } from '@fbp/spec';
 
 import type { NodeDefinitionWithImpl } from '../src/types';
-import { coreDefinitions, flowBranchDef, flowFilterDef, flowForEachDef, flowGuardDef, flowMergeDef, flowSwitchDef } from '../src/definitions/core';
+import { coreDefinitions, flowBranchDef, flowFilterDef, flowShardsDef, flowGuardDef, flowMergeDef, flowSwitchDef } from '../src/definitions/core';
 import { graphInputDef, graphOutputDef } from '../src/definitions/ui';
 import { evaluate } from '../src/evaluate';
 
@@ -105,9 +105,9 @@ describe('flow nodes', () => {
     });
   });
 
-  describe('for_each', () => {
+  describe('shards', () => {
     it('plans one keyed shard per item', () => {
-      expect(flowForEachDef.impl!({ items: ['a'] }, {})).toEqual({
+      expect(flowShardsDef.impl!({ items: ['a'] }, {})).toEqual({
         total: 1,
         shards: [{ index: 0, total: 1, item: 'a', key: '0' }],
       });
@@ -115,7 +115,7 @@ describe('flow nodes', () => {
 
     it('keys shards off a declared field', () => {
       const items = [{ target: 'amd64' }, { target: 'arm64' }];
-      expect(flowForEachDef.impl!({ items }, { key: 'target' })).toEqual({
+      expect(flowShardsDef.impl!({ items }, { key: 'target' })).toEqual({
         total: 2,
         shards: [
           { index: 0, total: 2, item: items[0], key: 'amd64' },
@@ -125,24 +125,24 @@ describe('flow nodes', () => {
     });
 
     it('emits empty instead of an empty shards port', () => {
-      expect(flowForEachDef.impl!({ items: [] }, {})).toEqual({ total: 0, empty: true });
+      expect(flowShardsDef.impl!({ items: [] }, {})).toEqual({ total: 0, empty: true });
     });
 
     it('declares every port it can emit', () => {
-      const declared = new Set((flowForEachDef.outputs ?? []).map((port) => port.name));
+      const declared = new Set((flowShardsDef.outputs ?? []).map((port) => port.name));
       for (const port of ['shards', 'empty', 'total']) {
         expect(declared).toContain(port);
       }
     });
 
     it('refuses a plan it cannot key or bound', () => {
-      expect(() => flowForEachDef.impl!({ items: [1, 2] }, { max_shards: 1 })).toThrow(/exceeds max_shards 1/);
-      expect(() => flowForEachDef.impl!({ items: [{}] }, { key: 'target' })).toThrow(/no value at key path "target"/);
-      expect(() => flowForEachDef.impl!({ items: [{ a: 1 }, { a: 1 }] }, { key: 'a' })).toThrow(/appears more than once/);
+      expect(() => flowShardsDef.impl!({ items: [1, 2] }, { max_shards: 1 })).toThrow(/exceeds max_shards 1/);
+      expect(() => flowShardsDef.impl!({ items: [{}] }, { key: 'target' })).toThrow(/no value at key path "target"/);
+      expect(() => flowShardsDef.impl!({ items: [{ a: 1 }, { a: 1 }] }, { key: 'a' })).toThrow(/appears more than once/);
     });
   });
 
-  it('filter feeds for_each a plan of only the items that survived', async () => {
+  it('filter feeds shards a plan of only the items that survived', async () => {
     const graph: Graph = {
       name: 'filter-for-each',
       context: 'js',
@@ -163,7 +163,7 @@ describe('flow nodes', () => {
         },
         {
           name: 'foreach1',
-          type: 'flow:for_each',
+          type: 'flow:shards',
           props: [{ name: 'key', type: 'string', value: 'name' }],
         },
         {
@@ -193,12 +193,12 @@ describe('flow nodes', () => {
   });
 
   it('does not run the fan-out arm when the filter kept nothing', async () => {
-    let forEachCalls = 0;
-    const countingForEach: NodeDefinitionWithImpl = {
-      ...flowForEachDef,
+    let shardsCalls = 0;
+    const countingShards: NodeDefinitionWithImpl = {
+      ...flowShardsDef,
       impl: (inputs, props) => {
-        forEachCalls += 1;
-        return flowForEachDef.impl!(inputs, props);
+        shardsCalls += 1;
+        return flowShardsDef.impl!(inputs, props);
       },
     };
 
@@ -222,7 +222,7 @@ describe('flow nodes', () => {
         },
         {
           name: 'foreach1',
-          type: 'flow:for_each',
+          type: 'flow:shards',
           props: [{ name: 'key', type: 'string', value: 'name' }],
         },
         { name: 'merge1', type: 'flow:merge' },
@@ -244,8 +244,8 @@ describe('flow nodes', () => {
     const run = (checks: unknown[]) =>
       evaluate(graph, {
         definitions: [
-          ...coreDefinitions.filter((def) => def !== flowForEachDef),
-          countingForEach,
+          ...coreDefinitions.filter((def) => def !== flowShardsDef),
+          countingShards,
           graphInputDef,
           graphOutputDef,
         ],
@@ -256,10 +256,10 @@ describe('flow nodes', () => {
 
     // Every check passed: `items` is absent, so the fan-out node never runs at all.
     await expect(run([{ name: 'lint', conclusion: 'success' }])).resolves.toBe('b');
-    expect(forEachCalls).toBe(0);
+    expect(shardsCalls).toBe(0);
 
     await expect(run([{ name: 'lint', conclusion: 'failure' }])).resolves.toBe('a');
-    expect(forEachCalls).toBe(1);
+    expect(shardsCalls).toBe(1);
   });
 
   it('branch and merge rejoin a graph on the arm that was taken', async () => {

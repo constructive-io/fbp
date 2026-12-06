@@ -36,6 +36,9 @@ export * from './definitions';
 // Subnets and promoted parameters
 export * from './subnet';
 
+// core:forEach: a subnet run once per item
+export * from './foreach';
+
 // Parameter panels (form schema, layout, values)
 export * from './params';
 

@@ -13,7 +13,7 @@ describe('flowAdapter', () => {
     expect(flowAdapter.name).toBe('@fbp/flow');
     expect(flowAdapter.nodes.map((n) => n.taskIdentifier)).toEqual([
       'flow:guard', 'flow:coerce', 'flow:branch', 'flow:switch', 'flow:merge',
-      'flow:filter', 'flow:for_each',
+      'flow:filter', 'flow:shards',
     ]);
   });
 
@@ -205,8 +205,8 @@ describe('flowAdapter', () => {
     expect(() => impl('flow:filter')({ items: [1] }, { operator: 'regex' })).toThrow(/unknown operator "regex"/);
   });
 
-  it('for_each plans one keyed shard per item', () => {
-    expect(impl('flow:for_each')({ items: ['a', 'b'] }, {})).toEqual({
+  it('shards plans one keyed shard per item', () => {
+    expect(impl('flow:shards')({ items: ['a', 'b'] }, {})).toEqual({
       total: 2,
       shards: [
         { index: 0, total: 2, item: 'a', key: '0' },
@@ -215,9 +215,9 @@ describe('flowAdapter', () => {
     });
   });
 
-  it('for_each keys shards off a declared field', () => {
+  it('shards keys shards off a declared field', () => {
     const items = [{ target: 'linux/amd64' }, { target: 'linux/arm64' }];
-    expect(impl('flow:for_each')({ items }, { key: 'target' })).toEqual({
+    expect(impl('flow:shards')({ items }, { key: 'target' })).toEqual({
       total: 2,
       shards: [
         { index: 0, total: 2, item: items[0], key: 'linux/amd64' },
@@ -226,19 +226,19 @@ describe('flowAdapter', () => {
     });
   });
 
-  it('for_each emits empty instead of an empty shards port', () => {
-    expect(impl('flow:for_each')({ items: [] }, {})).toEqual({ total: 0, empty: true });
+  it('shards emits empty instead of an empty shards port', () => {
+    expect(impl('flow:shards')({ items: [] }, {})).toEqual({ total: 0, empty: true });
   });
 
-  it('for_each refuses a plan it cannot key or bound', () => {
-    expect(() => impl('flow:for_each')({ items: {} }, {})).toThrow(/items must be an array/);
-    expect(() => impl('flow:for_each')({ items: [1, 2, 3] }, { max_shards: 2 }))
+  it('shards refuses a plan it cannot key or bound', () => {
+    expect(() => impl('flow:shards')({ items: {} }, {})).toThrow(/items must be an array/);
+    expect(() => impl('flow:shards')({ items: [1, 2, 3] }, { max_shards: 2 }))
       .toThrow(/exceeds max_shards 2/);
-    expect(() => impl('flow:for_each')({ items: [{ a: 1 }] }, { key: 'target' }))
+    expect(() => impl('flow:shards')({ items: [{ a: 1 }] }, { key: 'target' }))
       .toThrow(/no value at key path "target"/);
-    expect(() => impl('flow:for_each')({ items: [{ a: 1 }, { a: 1 }] }, { key: 'a' }))
+    expect(() => impl('flow:shards')({ items: [{ a: 1 }, { a: 1 }] }, { key: 'a' }))
       .toThrow(/appears more than once/);
-    expect(() => impl('flow:for_each')({ items: [1] }, { max_shards: 0 }))
+    expect(() => impl('flow:shards')({ items: [1] }, { max_shards: 0 }))
       .toThrow(/max_shards must be a positive number/);
   });
 

@@ -1,6 +1,7 @@
 import {
-  assertTypes, definitionKey, derivePorts, derivePropDefinitions, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP,
-  boundaryName, hoistDefinitions, isLiteral, isRef, joinPath, parsePath, plainValue, resolveRef, SUBNET, typeKey, unwiredInput
+  assertTypes, boundaryName, definitionKey, derivePorts, derivePropDefinitions, FOR_EACH, FOR_EACH_ITEMS, ForEachItemError,
+  forEachProblem, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions, isForEachProp, isIterationName, isLiteral, isRef,
+  isSubnetType, itemKey, itemParams, itemSeed, joinPath, parsePath, plainValue, resolveRef, typeKey, unwiredInput
 } from '@fbp/spec';
 import type { Edge, Graph, Node } from '@fbp/spec';
 
@@ -32,7 +33,35 @@ export async function evaluate(graph: Graph, options: EvaluateOptions): Promise<
 }
 
 /** What a graph is given from outside. `absent` names inputs wired to a branch arm that was not taken. */
-type GraphValues = Pick<EvaluateOptions, 'definitions' | 'inputs' | 'props'> & { absent?: Set<string> };
+type GraphValues = Pick<EvaluateOptions, 'definitions' | 'inputs' | 'props'> & {
+  absent?: Set<string>;
+  /** Inside a `core:forEach`: the nodes whose result is the same for every item, and the one result they share. */
+  shared?: { names: Set<string>; cache: Map<string, Record<string, any>> };
+};
+
+/**
+ * The inner nodes of a `core:forEach` that give the same result for every item, so run once:
+ * every node that reads no iteration value, no promoted parameter and no volatile node, by edge or reference.
+ */
+function itemIndependent(nodes: Node[], edges: Edge[], volatile: (node: Node) => boolean): Set<string> {
+  const downstream = new Map<string, string[]>();
+  for (const edge of edges) {
+    const targets = downstream.get(edge.src.node);
+    if (targets) targets.push(edge.dst.node);
+    else downstream.set(edge.src.node, [edge.dst.node]);
+  }
+  const varies = new Set<string>();
+  const pending = nodes
+    .filter(n => n.type === GRAPH_PROP || (n.type === GRAPH_INPUT && isIterationName(boundaryName(n))) || volatile(n))
+    .map(n => n.name);
+  while (pending.length) {
+    const name = pending.pop()!;
+    if (varies.has(name)) continue;
+    varies.add(name);
+    pending.push(...(downstream.get(name) ?? []));
+  }
+  return new Set(nodes.filter(n => !varies.has(n.name)).map(n => n.name));
+}
 
 /** One level of nesting being evaluated: the root graph, a subnet, or a digital asset's graph. */
 interface Scope {
@@ -103,7 +132,7 @@ export function refEdges(
       if (
         wiring &&
         wires.some(wire => wire.dst.node === holder.name && wire.dst.port === prop.name) &&
-        !(holder.type === SUBNET
+        !(isSubnetType(holder.type)
           ? holder.nodes?.some(n => n.type === GRAPH_PROP && boundaryName(n) === prop.name)
           : wiring.declaresProp(holder.context || context, holder.type, prop.name))
       ) continue;
@@ -111,7 +140,7 @@ export function refEdges(
         edges.push({ src: { node: sibling, port: 'value' }, dst: { node: dependent, port: prop.name } });
       }
     }
-    if (holder.type !== SUBNET) return;
+    if (!isSubnetType(holder.type)) return;
     const inner = [...holderScope, holder.name];
     const innerContext = holder.context || context;
     const innerWiring = wiring && { ...wiring, edges: holder.edges ?? [], context: innerContext };
@@ -199,7 +228,7 @@ function openGraph(
   scopePath: string[] = [],
   parentScope?: Scope
 ): (nodeName: string) => Promise<Record<string, any>> {
-  const { inputs = {}, props = {}, absent } = options;
+  const { inputs = {}, props = {}, absent, shared } = options;
   const { definitions } = options;
 
   // Reject cycles up front, as the validator and the SQL gate do: pulling
@@ -294,6 +323,17 @@ function openGraph(
     if (cache.has(nodeName)) {
       return cache.get(nodeName)!;
     }
+    // A node every item of a forEach shares runs for the first item that asks and is reused by the rest.
+    if (shared?.names.has(nodeName)) {
+      if (!shared.cache.has(nodeName)) shared.cache.set(nodeName, await evaluateOnce(nodeName));
+      const result = shared.cache.get(nodeName)!;
+      cache.set(nodeName, result);
+      return result;
+    }
+    return evaluateOnce(nodeName);
+  }
+
+  async function evaluateOnce(nodeName: string): Promise<Record<string, any>> {
 
     const node = nodeMap.get(nodeName);
     if (!node) {
@@ -351,7 +391,7 @@ function openGraph(
     }
 
     // Handle subnet nodes (inline nodes/edges)
-    if (node.type === SUBNET) {
+    if (isSubnetType(node.type)) {
       // The interface is derived from the boundary nodes inside the subnet.
       const children = node.nodes ?? [];
       const { inputs: inputPorts, outputs: outputPorts } = derivePorts(node);
@@ -383,30 +423,93 @@ function openGraph(
       }
       
       // Promoted parameters: the value set on the subnet node, else the graphProp's default.
+      const propDefs = derivePropDefinitions(node);
       const subnetProps: Record<string, any> = {};
-      for (const propDef of derivePropDefinitions(node)) {
+      for (const propDef of propDefs) {
         const instanceProp = node.props?.find(p => p.name === propDef.name);
         if (instanceProp !== undefined && instanceProp.value !== undefined) {
           subnetProps[propDef.name] = await resolve(instanceProp.value, nodeName);
         }
       }
 
+      const inner: Graph = {
+        name: `${nodeName}_subnet`, context: node.context || graphContext || undefined, nodes: children, edges: node.edges ?? []
+      };
+      const outputBoundaries = outputPorts.map(outputPort => {
+        const boundary = children.find(n => n.type === GRAPH_OUTPUT && boundaryName(n) === outputPort.name);
+        if (!boundary) throw new Error(`Output boundary node not found for port: ${outputPort.name}`);
+        return { port: outputPort.name, node: boundary.name };
+      });
+      const subnetOutputs: Record<string, any> = {};
+
+      if (node.type === FOR_EACH) {
+        const problem = forEachProblem(node);
+        if (problem) throw new Error(problem);
+        // A forEach on an arm that was not taken does not run, like any node missing a required input.
+        if (absentInputs.has(FOR_EACH_ITEMS)) {
+          cache.set(nodeName, {});
+          return {};
+        }
+        const { [FOR_EACH_ITEMS]: items, ...wired } = subnetInputs;
+        if (!Array.isArray(items)) {
+          throw new Error(`core:forEach "${nodeName}": items must be an array (received ${items === null ? 'null' : typeof items})`);
+        }
+        const { seed, key, bind } = subnetProps;
+        const set = Object.fromEntries(Object.entries(subnetProps).filter(([name]) => !isForEachProp(name)));
+        const innerContext = inner.context || '';
+        const names = itemIndependent(
+          children,
+          [...inner.edges, ...refEdges(children, [...scopePath, nodeName], wiringOf(inner.edges, innerContext, defMap))],
+          child => defMap.get(typeKey(child.context || innerContext, child.type))?.volatile === true
+        );
+        const sharedByItems = { names, cache: new Map<string, Record<string, any>>() };
+        const keys = new Set<string>();
+        for (const output of outputBoundaries) subnetOutputs[output.port] = [];
+
+        // One evaluation of the inner graph per item, in order.
+        for (let index = 0; index < items.length; index++) {
+          const item = items[index];
+          let itemProps: Record<string, unknown>;
+          let itemInputs: Record<string, any>;
+          try {
+            const itemsKey = itemKey(item, index, key);
+            if (keys.has(itemsKey)) throw new Error(`key "${itemsKey}" appears more than once at key path "${key}"`);
+            keys.add(itemsKey);
+            itemProps = itemParams(item, propDefs, set, bind);
+            itemInputs = { ...wired, item, index, total: items.length, key: itemsKey };
+            if (seed !== undefined) itemInputs.seed = itemSeed(seed, index);
+          } catch (error) {
+            throw new ForEachItemError(nodeName, index, (error as Error).message);
+          }
+          const pull = openGraph(
+            inner,
+            { definitions, inputs: itemInputs, props: itemProps, absent: absentInputs, shared: sharedByItems },
+            assetPath,
+            [...scopePath, nodeName],
+            scope
+          );
+          for (const output of outputBoundaries) {
+            const result = await pull(output.node);
+            // An item whose output took no value keeps its place in the list.
+            subnetOutputs[output.port].push(result.value ?? null);
+          }
+        }
+
+        cache.set(nodeName, subnetOutputs);
+        return subnetOutputs;
+      }
+
       // One evaluation of the inner graph serves every output port.
       const pull = openGraph(
-        { name: `${nodeName}_subnet`, context: node.context || graphContext || undefined, nodes: children, edges: node.edges ?? [] },
+        inner,
         { definitions, inputs: subnetInputs, props: subnetProps, absent: absentInputs },
         assetPath,
         [...scopePath, nodeName],
         scope
       );
-      const subnetOutputs: Record<string, any> = {};
-      for (const outputPort of outputPorts) {
-        const outputBoundaryNode = children.find(n => n.type === GRAPH_OUTPUT && boundaryName(n) === outputPort.name);
-        if (!outputBoundaryNode) {
-          throw new Error(`Output boundary node not found for port: ${outputPort.name}`);
-        }
-        const result = await pull(outputBoundaryNode.name);
-        if ('value' in result) subnetOutputs[outputPort.name] = result.value;
+      for (const output of outputBoundaries) {
+        const result = await pull(output.node);
+        if ('value' in result) subnetOutputs[output.port] = result.value;
       }
 
       cache.set(nodeName, subnetOutputs);
