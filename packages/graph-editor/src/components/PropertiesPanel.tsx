@@ -1,5 +1,5 @@
 import type { Graph, PropDef } from '@fbp/spec';
-import { derivePropDefinitions, isSubnet } from '@fbp/spec';
+import { derivePropDefinitions, isSubnet, plainValue, storedValue } from '@fbp/spec';
 import { clsx } from 'clsx';
 import React, { useCallback, useEffect, useMemo, useRef,useState } from 'react';
 
@@ -230,7 +230,7 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
           <div className="space-y-4">
             {propDefs.map(propDef => (
               <PropertyField
-                key={propDef.name}
+                key={`${nodeId}:${propDef.name}`}
                 definition={propDef}
                 value={getPropValue(propDef.name)}
                 onChange={(value) => handlePropChange(propDef.name, value)}
@@ -297,16 +297,21 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
   );
 }
 
-/** A JSON value edited as text: a valid edit sets the prop, an empty one unsets it, an invalid one is flagged and kept as text. */
+/**
+ * A JSON value edited as text: a valid edit sets the prop, an empty one unsets
+ * it, an invalid one is flagged and kept as text. The value is data, so one
+ * shaped like a reference is stored wrapped in `{ literal }`.
+ */
 function JsonField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
-  const [text, setText] = useState(() => (value === undefined ? '' : JSON.stringify(value)));
+  const show = (v: unknown) => (v === undefined ? '' : JSON.stringify(plainValue(v)));
+  const [text, setText] = useState(() => show(value));
   const [invalid, setInvalid] = useState(false);
   const committed = useRef(value);
 
   useEffect(() => {
     if (value === committed.current) return;
     committed.current = value;
-    setText(value === undefined ? '' : JSON.stringify(value));
+    setText(show(value));
     setInvalid(false);
   }, [value]);
 
@@ -322,8 +327,9 @@ function JsonField({ value, onChange }: { value: unknown; onChange: (value: unkn
       }
     }
     setInvalid(false);
-    committed.current = parsed;
-    onChange(parsed);
+    const stored = parsed === undefined ? undefined : storedValue(parsed);
+    committed.current = stored;
+    onChange(stored);
   };
 
   return (
@@ -377,6 +383,9 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
       );
 
     case 'number':
+    case 'float':
+    case 'integer':
+    case 'int':
       return (
         <input
           type="number"
@@ -391,6 +400,8 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
       );
 
     case 'json':
+    case 'object':
+    case 'array':
       return <JsonField value={value ?? definition.default} onChange={onChange} />;
 
     case 'enum':
