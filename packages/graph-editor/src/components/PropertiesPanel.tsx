@@ -1,5 +1,5 @@
 import type { Graph, PropDef } from '@fbp/spec';
-import { derivePropDefinitions, isSubnet, plainValue, storedValue } from '@fbp/spec';
+import { derivePropDefinitions, isSubnet, isRef, plainValue, storedValue } from '@fbp/spec';
 import { clsx } from 'clsx';
 import React, { useCallback, useEffect, useMemo, useRef,useState } from 'react';
 
@@ -299,11 +299,15 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
 
 /**
  * A JSON value edited as text: a valid edit sets the prop, an empty one unsets
- * it, an invalid one is flagged and kept as text. The value is data, so one
- * shaped like a reference is stored wrapped in `{ literal }`.
+ * it (showing `fallback`, the plain default), an invalid one is flagged and
+ * kept as text. The value is data, so one shaped like a reference is stored
+ * wrapped in `{ literal }`; a prop that holds a reference keeps holding one.
  */
-function JsonField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
-  const show = (v: unknown) => (v === undefined ? '' : JSON.stringify(plainValue(v)));
+function JsonField({ value, fallback, onChange }: { value: unknown; fallback?: unknown; onChange: (value: unknown) => void }) {
+  const show = (v: unknown) => {
+    const shown = v === undefined ? fallback : plainValue(v);
+    return shown === undefined ? '' : JSON.stringify(shown);
+  };
   const [text, setText] = useState(() => show(value));
   const [invalid, setInvalid] = useState(false);
   const committed = useRef(value);
@@ -327,7 +331,8 @@ function JsonField({ value, onChange }: { value: unknown; onChange: (value: unkn
       }
     }
     setInvalid(false);
-    const stored = parsed === undefined ? undefined : storedValue(parsed);
+    const keepsRef = isRef(committed.current) && isRef(parsed);
+    const stored = parsed === undefined || keepsRef ? parsed : storedValue(parsed);
     committed.current = stored;
     onChange(stored);
   };
@@ -402,7 +407,7 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
     case 'json':
     case 'object':
     case 'array':
-      return <JsonField value={value ?? definition.default} onChange={onChange} />;
+      return <JsonField value={value} fallback={definition.default} onChange={onChange} />;
 
     case 'enum':
     case 'select':
