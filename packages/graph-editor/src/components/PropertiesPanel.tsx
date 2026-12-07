@@ -1,4 +1,5 @@
 import type { Graph, PropDef } from '@fbp/spec';
+import { derivePropDefinitions, isSubnet } from '@fbp/spec';
 import { clsx } from 'clsx';
 import React, { useCallback, useEffect, useMemo, useRef,useState } from 'react';
 
@@ -172,7 +173,8 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
   if (!node) return null;
 
   const definition = getDefinition(node.type);
-  const propDefs = definition?.props || [];
+  // A subnet's props are the parameters its graph promotes; a forEach adds seed, key and bind.
+  const propDefs = isSubnet(node) ? derivePropDefinitions(node) : definition?.props || [];
 
   const getPropValue = (propName: string): unknown => {
     const prop = node.props?.find(p => p.name === propName);
@@ -295,6 +297,50 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
   );
 }
 
+/** A JSON value edited as text: a valid edit sets the prop, an empty one unsets it, an invalid one is flagged and kept as text. */
+function JsonField({ value, onChange }: { value: unknown; onChange: (value: unknown) => void }) {
+  const [text, setText] = useState(() => (value === undefined ? '' : JSON.stringify(value)));
+  const [invalid, setInvalid] = useState(false);
+  const committed = useRef(value);
+
+  useEffect(() => {
+    if (value === committed.current) return;
+    committed.current = value;
+    setText(value === undefined ? '' : JSON.stringify(value));
+    setInvalid(false);
+  }, [value]);
+
+  const handleChange = (next: string) => {
+    setText(next);
+    let parsed: unknown;
+    if (next.trim() !== '') {
+      try {
+        parsed = JSON.parse(next);
+      } catch {
+        setInvalid(true);
+        return;
+      }
+    }
+    setInvalid(false);
+    committed.current = parsed;
+    onChange(parsed);
+  };
+
+  return (
+    <input
+      type="text"
+      value={text}
+      onChange={(e) => handleChange(e.target.value)}
+      aria-invalid={invalid}
+      className={clsx(
+        'w-full px-2 py-1.5 rounded bg-zinc-900 border font-mono',
+        'text-white text-sm focus:outline-none',
+        invalid ? 'border-red-500' : 'border-zinc-700 focus:border-blue-500'
+      )}
+    />
+  );
+}
+
 interface PropertyFieldProps {
   definition: PropDef;
   value: unknown;
@@ -311,7 +357,7 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
   const isCodeField = isGraphQLDocument;
 
   const renderInput = () => {
-    switch (definition.type.toLowerCase()) {
+    switch (definition.type?.toLowerCase()) {
     case 'boolean':
       return (
         <button
@@ -335,7 +381,7 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
         <input
           type="number"
           value={displayValue as number}
-          onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+          onChange={(e) => onChange(e.target.value === '' ? undefined : parseFloat(e.target.value) || 0)}
           className={clsx(
             'w-full px-2 py-1.5 rounded bg-zinc-900 border border-zinc-700',
             'text-white text-sm focus:outline-none focus:border-blue-500',
@@ -343,6 +389,9 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
           )}
         />
       );
+
+    case 'json':
+      return <JsonField value={value ?? definition.default} onChange={onChange} />;
 
     case 'enum':
     case 'select':
