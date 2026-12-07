@@ -136,14 +136,18 @@ export function forEachProblem(node: NodeLike): string | undefined {
   return undefined;
 }
 
-/** A new forEach that hands each item straight back, ready to be dived into and filled in. */
+/**
+ * A new forEach that hands each item straight back, ready to be dived into and
+ * filled in. Its two nodes sit where the editor's auto layout puts an input and
+ * an output, so both show at 100% zoom on a narrow canvas.
+ */
 export function emptyForEach(name: string): Node {
   return {
     name,
     type: FOR_EACH,
     nodes: [
-      { name: 'item', type: GRAPH_INPUT, meta: { x: 160, y: 160 }, props: [{ name: 'portName', value: 'item' }] },
-      { name: 'result', type: GRAPH_OUTPUT, meta: { x: 520, y: 160 }, props: [{ name: 'portName', value: 'result' }] }
+      { name: 'item', type: GRAPH_INPUT, meta: { x: 50, y: 50 }, props: [{ name: 'portName', value: 'item' }] },
+      { name: 'result', type: GRAPH_OUTPUT, meta: { x: 350, y: 50 }, props: [{ name: 'portName', value: 'result' }] }
     ],
     edges: [{ src: { node: 'item', port: 'value' }, dst: { node: 'result', port: 'value' } }]
   };
