@@ -18,7 +18,7 @@
 
 import { FOR_EACH, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP } from './definitions';
 import type { NodeLike } from './subnet';
-import { boundaryName, FOR_EACH_PROPS } from './subnet';
+import { boundaryName, FOR_EACH_ITEMS, FOR_EACH_PROPS } from './subnet';
 import type { Node, PropDef } from './types';
 
 /** Thrown for an item a `core:forEach` cannot run on; the message names the item and what is wrong. */
@@ -122,11 +122,18 @@ export function itemParams(
   return values;
 }
 
-/** What is wrong with the boundary nodes of a forEach, if anything: a parameter named like one of its own props. */
+/**
+ * What is wrong with the boundary nodes of a forEach, if anything: a parameter
+ * named like one of its own props, or an input named `items`, the list it
+ * runs over.
+ */
 export function forEachProblem(node: NodeLike): string | undefined {
-  const clash = (node.nodes ?? []).find(child => child.type === GRAPH_PROP && isForEachProp(boundaryName(child)));
-  if (!clash) return undefined;
-  return `core:forEach "${node.name}" promotes a parameter named like its own prop (seed, key, bind): "${clash.name}"`;
+  const children = node.nodes ?? [];
+  const clash = children.find(child => child.type === GRAPH_PROP && isForEachProp(boundaryName(child)));
+  if (clash) return `core:forEach "${node.name}" promotes a parameter named like its own prop (seed, key, bind): "${clash.name}"`;
+  const items = children.find(child => child.type === GRAPH_INPUT && boundaryName(child) === FOR_EACH_ITEMS);
+  if (items) return `core:forEach "${node.name}" has an input named like its own list (${FOR_EACH_ITEMS}): "${items.name}"`;
+  return undefined;
 }
 
 /** A new forEach that hands each item straight back, ready to be dived into and filled in. */

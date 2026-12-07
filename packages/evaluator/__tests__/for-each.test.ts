@@ -193,7 +193,7 @@ describe('core:forEach', () => {
     expect(derivePropDefinitions(each).map(p => p.name)).toEqual(['floors', 'height', 'seed', 'key', 'bind']);
   });
 
-  it('validates like a subnet: items is required, the inner graph is checked, own prop names are reserved', () => {
+  it('validates like a subnet: items is required, the inner graph is checked, own prop names and `items` are reserved', async () => {
     expect(validateGraph(stamp([]), { definitions })).toEqual([]);
     const unwired = stamp([]);
     unwired.edges = [unwired.edges[1]];
@@ -206,7 +206,11 @@ describe('core:forEach', () => {
     const clash = stamp([]);
     clash.nodes[2].nodes!.push(param('seed'));
     expect(validateGraph(clash, { definitions })).toEqual([expect.objectContaining({ code: 'INVALID_FOR_EACH', node: 'each' })]);
-    return expect(run(clash)).rejects.toThrow(/promotes a parameter named like its own prop/);
+    await expect(run(clash)).rejects.toThrow(/promotes a parameter named like its own prop/);
+    const list = stamp([]);
+    list.nodes[2].nodes!.push({ name: 'list', type: 'core:graphInput', props: [{ name: 'portName', value: 'items' }] });
+    expect(validateGraph(list, { definitions })).toEqual([expect.objectContaining({ code: 'INVALID_FOR_EACH', node: 'each' })]);
+    return expect(run(list)).rejects.toThrow(/has an input named like its own list \(items\): "list"/);
   });
 
   it('starts as a graph that hands each item back', async () => {
