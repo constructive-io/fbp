@@ -298,32 +298,42 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
 }
 
 /**
- * A number edited as text, so a half-typed one ("1e") stays in the field: it
- * sets the prop once it reads as a number, and an empty field unsets it.
+ * A number edited as text: a valid edit sets the prop, an empty one unsets it,
+ * an unfinished one ("1e") is flagged and kept as text.
  */
 function NumberField({ value, className, onChange }: { value: unknown; className: string; onChange: (value: unknown) => void }) {
   const show = (v: unknown) => (v === undefined || v === null ? '' : String(v));
   const [text, setText] = useState(() => show(value));
+  const [invalid, setInvalid] = useState(false);
   const committed = useRef(value);
 
   useEffect(() => {
     if (value === committed.current) return;
     committed.current = value;
     setText(show(value));
+    setInvalid(false);
   }, [value]);
+
+  const handleChange = (next: string) => {
+    setText(next);
+    const parsed = next.trim() === '' ? undefined : Number(next);
+    if (parsed !== undefined && !Number.isFinite(parsed)) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    committed.current = parsed;
+    onChange(parsed);
+  };
 
   return (
     <input
-      type="number"
+      type="text"
+      inputMode="decimal"
       value={text}
-      onChange={(e) => {
-        setText(e.target.value);
-        if (e.target.validity.badInput) return;
-        const next = e.target.value === '' ? undefined : parseFloat(e.target.value) || 0;
-        committed.current = next;
-        onChange(next);
-      }}
-      className={className}
+      onChange={(e) => handleChange(e.target.value)}
+      aria-invalid={invalid}
+      className={clsx(className, invalid && 'border-red-500')}
     />
   );
 }
