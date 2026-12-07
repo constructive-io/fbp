@@ -298,6 +298,37 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
 }
 
 /**
+ * A number edited as text, so a half-typed one ("1e") stays in the field: it
+ * sets the prop once it reads as a number, and an empty field unsets it.
+ */
+function NumberField({ value, className, onChange }: { value: unknown; className: string; onChange: (value: unknown) => void }) {
+  const show = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+  const [text, setText] = useState(() => show(value));
+  const committed = useRef(value);
+
+  useEffect(() => {
+    if (value === committed.current) return;
+    committed.current = value;
+    setText(show(value));
+  }, [value]);
+
+  return (
+    <input
+      type="number"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (e.target.validity.badInput) return;
+        const next = e.target.value === '' ? undefined : parseFloat(e.target.value) || 0;
+        committed.current = next;
+        onChange(next);
+      }}
+      className={className}
+    />
+  );
+}
+
+/**
  * A JSON value edited as text: a valid edit sets the prop, an empty one unsets
  * it (showing `fallback`, the plain default), an invalid one is flagged and
  * kept as text. The value is data, so one shaped like a reference is stored
@@ -392,14 +423,9 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
     case 'integer':
     case 'int':
       return (
-        <input
-          type="number"
-          value={displayValue as number}
-          onChange={(e) => {
-            // A half-typed number ("1e") reads as empty; only a truly empty field unsets the prop.
-            if (e.target.validity.badInput) return;
-            onChange(e.target.value === '' ? undefined : parseFloat(e.target.value) || 0);
-          }}
+        <NumberField
+          value={displayValue}
+          onChange={onChange}
           className={clsx(
             'w-full px-2 py-1.5 rounded bg-zinc-900 border border-zinc-700',
             'text-white text-sm focus:outline-none focus:border-blue-500',
