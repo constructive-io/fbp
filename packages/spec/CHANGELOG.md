@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.2.1](https://github.com/constructive-io/fbp/compare/@fbp/spec@2.2.0...@fbp/spec@2.2.1) (2026-12-07)
+
+### Bug Fixes
+
+- **spec:** a core:forEach may not have an inner input named items ([#32](https://github.com/constructive-io/fbp/issues/32)) ([8e551b3](https://github.com/constructive-io/fbp/commit/8e551b32b5bef908c01c008afd27aabd51679b16))
+- **spec:** a new core:forEach starts with both its nodes in view on a narrow canvas ([#33](https://github.com/constructive-io/fbp/issues/33)) ([1b2b807](https://github.com/constructive-io/fbp/commit/1b2b8079663af64b066720d602464e66c430dc9e))
+
 # [2.2.0](https://github.com/constructive-io/fbp/compare/@fbp/spec@2.1.2...@fbp/spec@2.2.0) (2026-12-06)
 
 ### Features

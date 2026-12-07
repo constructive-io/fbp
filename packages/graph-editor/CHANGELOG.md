@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [2.2.1](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@2.2.0...@fbp/graph-editor@2.2.1) (2026-12-07)
+
+### Bug Fixes
+
+- **graph-editor:** the properties panel shows a forEach's seed, key and bind ([#34](https://github.com/constructive-io/fbp/issues/34)) ([c4f5419](https://github.com/constructive-io/fbp/commit/c4f54197c0007e0cf6bf911fee0e96589237ad03))
+
 # [2.2.0](https://github.com/constructive-io/fbp/compare/@fbp/graph-editor@2.1.2...@fbp/graph-editor@2.2.0) (2026-12-06)
 
 ### Features
