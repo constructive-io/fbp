@@ -395,7 +395,11 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
         <input
           type="number"
           value={displayValue as number}
-          onChange={(e) => onChange(e.target.value === '' ? undefined : parseFloat(e.target.value) || 0)}
+          onChange={(e) => {
+            // A half-typed number ("1e") reads as empty; only a truly empty field unsets the prop.
+            if (e.target.validity.badInput) return;
+            onChange(e.target.value === '' ? undefined : parseFloat(e.target.value) || 0);
+          }}
           className={clsx(
             'w-full px-2 py-1.5 rounded bg-zinc-900 border border-zinc-700',
             'text-white text-sm focus:outline-none focus:border-blue-500',
