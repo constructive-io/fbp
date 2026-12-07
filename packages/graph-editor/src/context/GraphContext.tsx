@@ -385,6 +385,8 @@ function graphReducer(state: GraphEditorState, action: GraphAction): GraphEditor
         if (n.name !== action.nodeId) return n;
         const props = n.props || [];
         const existingIdx = props.findIndex(p => p.name === action.propName);
+        // An unset value removes the prop, so the node falls back to its default.
+        if (action.value === undefined) return { ...n, props: props.filter(p => p.name !== action.propName) };
         const newProp: PropValue = { name: action.propName, type: typeof action.value as string, value: action.value };
         const newProps = existingIdx >= 0
           ? props.map((p, i) => i === existingIdx ? newProp : p)

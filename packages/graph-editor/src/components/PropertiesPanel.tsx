@@ -1,4 +1,5 @@
 import type { Graph, PropDef } from '@fbp/spec';
+import { derivePropDefinitions, isSubnet, isRef, plainValue, storedValue } from '@fbp/spec';
 import { clsx } from 'clsx';
 import React, { useCallback, useEffect, useMemo, useRef,useState } from 'react';
 
@@ -172,7 +173,8 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
   if (!node) return null;
 
   const definition = getDefinition(node.type);
-  const propDefs = definition?.props || [];
+  // A subnet's props are the parameters its graph promotes; a forEach adds seed, key and bind.
+  const propDefs = isSubnet(node) ? derivePropDefinitions(node) : definition?.props || [];
 
   const getPropValue = (propName: string): unknown => {
     const prop = node.props?.find(p => p.name === propName);
@@ -228,7 +230,7 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
           <div className="space-y-4">
             {propDefs.map(propDef => (
               <PropertyField
-                key={propDef.name}
+                key={`${nodeId}:${propDef.name}`}
                 definition={propDef}
                 value={getPropValue(propDef.name)}
                 onChange={(value) => handlePropChange(propDef.name, value)}
@@ -295,6 +297,102 @@ export function PropertiesPanel({ evaluationResult: externalResult, onRefreshEva
   );
 }
 
+/**
+ * A number edited as text: a valid edit sets the prop, an empty one unsets it,
+ * an unfinished one ("1e") is flagged and kept as text.
+ */
+function NumberField({ value, className, onChange }: { value: unknown; className: string; onChange: (value: unknown) => void }) {
+  const show = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+  const [text, setText] = useState(() => show(value));
+  const [invalid, setInvalid] = useState(false);
+  const committed = useRef(value);
+
+  useEffect(() => {
+    if (value === committed.current) return;
+    committed.current = value;
+    setText(show(value));
+    setInvalid(false);
+  }, [value]);
+
+  const handleChange = (next: string) => {
+    setText(next);
+    const parsed = next.trim() === '' ? undefined : Number(next);
+    if (parsed !== undefined && !Number.isFinite(parsed)) {
+      setInvalid(true);
+      return;
+    }
+    setInvalid(false);
+    committed.current = parsed;
+    onChange(parsed);
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={text}
+      onChange={(e) => handleChange(e.target.value)}
+      aria-invalid={invalid}
+      className={clsx(className, invalid && 'border-red-500')}
+    />
+  );
+}
+
+/**
+ * A JSON value edited as text: a valid edit sets the prop, an empty one unsets
+ * it (showing `fallback`, the plain default), an invalid one is flagged and
+ * kept as text. The value is data, so one shaped like a reference is stored
+ * wrapped in `{ literal }`; a prop that holds a reference keeps holding one.
+ */
+function JsonField({ value, fallback, onChange }: { value: unknown; fallback?: unknown; onChange: (value: unknown) => void }) {
+  const show = (v: unknown) => {
+    const shown = v === undefined ? fallback : plainValue(v);
+    return shown === undefined ? '' : JSON.stringify(shown);
+  };
+  const [text, setText] = useState(() => show(value));
+  const [invalid, setInvalid] = useState(false);
+  const committed = useRef(value);
+
+  useEffect(() => {
+    if (value === committed.current) return;
+    committed.current = value;
+    setText(show(value));
+    setInvalid(false);
+  }, [value]);
+
+  const handleChange = (next: string) => {
+    setText(next);
+    let parsed: unknown;
+    if (next.trim() !== '') {
+      try {
+        parsed = JSON.parse(next);
+      } catch {
+        setInvalid(true);
+        return;
+      }
+    }
+    setInvalid(false);
+    const keepsRef = isRef(committed.current) && isRef(parsed);
+    const stored = parsed === undefined || keepsRef ? parsed : storedValue(parsed);
+    committed.current = stored;
+    onChange(stored);
+  };
+
+  return (
+    <input
+      type="text"
+      value={text}
+      onChange={(e) => handleChange(e.target.value)}
+      aria-invalid={invalid}
+      className={clsx(
+        'w-full px-2 py-1.5 rounded bg-zinc-900 border font-mono',
+        'text-white text-sm focus:outline-none',
+        invalid ? 'border-red-500' : 'border-zinc-700 focus:border-blue-500'
+      )}
+    />
+  );
+}
+
 interface PropertyFieldProps {
   definition: PropDef;
   value: unknown;
@@ -311,7 +409,7 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
   const isCodeField = isGraphQLDocument;
 
   const renderInput = () => {
-    switch (definition.type.toLowerCase()) {
+    switch (definition.type?.toLowerCase()) {
     case 'boolean':
       return (
         <button
@@ -331,11 +429,13 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
       );
 
     case 'number':
+    case 'float':
+    case 'integer':
+    case 'int':
       return (
-        <input
-          type="number"
-          value={displayValue as number}
-          onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
+        <NumberField
+          value={displayValue}
+          onChange={onChange}
           className={clsx(
             'w-full px-2 py-1.5 rounded bg-zinc-900 border border-zinc-700',
             'text-white text-sm focus:outline-none focus:border-blue-500',
@@ -343,6 +443,11 @@ function PropertyField({ definition, value, onChange, isChannelRef, nodeType }: 
           )}
         />
       );
+
+    case 'json':
+    case 'object':
+    case 'array':
+      return <JsonField value={value} fallback={definition.default} onChange={onChange} />;
 
     case 'enum':
     case 'select':
