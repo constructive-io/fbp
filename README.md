@@ -24,6 +24,8 @@ The format, the engine that runs it, and the editor that draws it:
   Lazy graph evaluator — pulls a node's inputs only when its output is demanded
 - [`@fbp/graph-editor`](./packages/graph-editor)  
   React graph editor — canvas, node palette, execution state
+- [`@fbp/commands`](./packages/commands)  
+  Typed command pattern and command line — edit a graph from code, a key, an agent or text
 - [`@fbp/examples`](./packages/examples)  
   Example graphs, each asserted to evaluate to its documented output
 
