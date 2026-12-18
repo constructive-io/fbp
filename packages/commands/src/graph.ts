@@ -1,5 +1,6 @@
 import {
   addEdge,
+  definitionType,
   getEdges,
   getNode,
   getNodeName,
@@ -7,6 +8,8 @@ import {
   getParentPath,
   type Graph,
   insertNode,
+  isNodeType,
+  isSubnetType,
   joinPath,
   type Node,
   parsePath,
@@ -85,7 +88,7 @@ const add = defineCommand({
     type: arg
       .string()
       .describe('The node type, such as math:add')
-      .options((store: GraphStore) => (graphOf(store).definitions ?? []).map(d => `${d.context}:${d.name}`)),
+      .options((store: GraphStore) => (graphOf(store).definitions ?? []).map(definitionType)),
     name: arg.string().optional().describe('Its name; made from the type when left out'),
     in: arg.string().default('/').describe('The subnet to add it to').options(nodePaths),
     x: arg.number().optional(),
@@ -94,20 +97,22 @@ const add = defineCommand({
   },
   run(store: GraphStore, { type, name, in: parent, x, y, props }) {
     const graph = graphOf(store);
+    if (!isNodeType(type)) throw new Error(`A node type is written category:name, not "${type}".`);
     const scope = scopeOf(graph, parent);
+    if (scope !== '/' && !isSubnetType(getNode(graph, scope)!.type)) throw new Error(`"${parent}" is not a subnet.`);
     const taken = new Set(getNodes(graph, scope).map(sibling => sibling.name));
     if (name !== undefined && !/^[^/.\s]+$/.test(name)) throw new Error(`A node name has no "/", "." or spaces: "${name}".`);
     if (name !== undefined && taken.has(name)) throw new Error(`There is already a node "${name}".`);
     if (props !== undefined && (props === null || typeof props !== 'object' || Array.isArray(props)))
       throw new Error('props is a JSON object: {"value": 3}.');
-    const base = type.slice(Math.max(type.lastIndexOf(':'), type.lastIndexOf('/')) + 1) || 'node';
+    const base = type.slice(type.indexOf(':') + 1);
     let made = name ?? base;
     for (let count = 2; taken.has(made); count += 1) made = `${base}${count}`;
     const created: Node = {
       name: made,
       type,
       ...(x !== undefined || y !== undefined ? { meta: { x: x ?? 0, y: y ?? 0 } } : {}),
-      ...(props ? { props: Object.entries(props).map(([prop, value]) => ({ name: prop, value })) } : {}),
+      ...(props ? { props: Object.entries(props).map(([prop, value]) => ({ name: prop, value: structuredClone(value) })) } : {}),
     };
     store.update('/', current => insertNode(current, scope, created));
     return shown(joinPath([...parsePath(scope), made]));
@@ -176,7 +181,7 @@ const set = defineCommand({
     const graph = graphOf(store);
     const path = need(graph, args.node);
     const existing = getNode(graph, path)!.props?.find(prop => prop.name === args.prop);
-    store.update('/', current => setProps(current, path, [{ ...existing, name: args.prop, value: args.value }]) as Graph);
+    store.update('/', current => setProps(current, path, [{ ...existing, name: args.prop, value: structuredClone(args.value) }]) as Graph);
   },
 });
 

@@ -6,7 +6,7 @@ import { arg, type CommandContext, CommandLineError, createCommands, defineComma
 
 const setup = () => {
   const store = createStore<Graph>(
-    { nodes: [], edges: [], definitions: [{ context: 'math', name: 'add', category: 'math' }] },
+    { nodes: [], edges: [], definitions: [{ context: 'js', name: 'add', category: 'math' }] },
     { hasher: graphHasher, storage: createStorage(memoryBackend()) }
   );
   return { store, commands: createCommands({ target: store, commands: graphCommands }) };
@@ -44,6 +44,9 @@ describe('graph commands', () => {
     expect(commands.run(graphCommands['graph.add'], { type: 'math:add' })).toBe('add');
     expect(commands.run('graph.add', { type: 'math:add' })).toBe('add2');
     await commands.runLine('{"name": "graph.set", "args": {"node": "add", "prop": "a", "value": {"n": 1}}}; set add2 a hello');
+    const value = { n: 1 };
+    commands.run('graph.set', { node: 'add', prop: 'a', value });
+    value.n = 2;
     commands.run('graph.move', { node: 'add', x: 1, y: 2 });
     expect(store.get()!.nodes).toEqual([
       { name: 'add', type: 'math:add', props: [{ name: 'a', value: { n: 1 } }], meta: { x: 1, y: 2 } },
@@ -82,6 +85,8 @@ describe('graph commands', () => {
     expect(await refused('remove total')).toBe('There is no node "total".');
     expect(await refused('add math:add sum')).toBe('There is already a node "sum".');
     expect(await refused('add math:add a.b')).toBe('A node name has no "/", "." or spaces: "a.b".');
+    expect(await refused('add number')).toBe('A node type is written category:name, not "number".');
+    expect(await refused('add math:add inner --in price')).toBe('"price" is not a subnet.');
     expect(await refused('rename price tax')).toBe('There is already a node "tax".');
     expect(await refused('connect price sum.a')).toBe('A port is written node.port, not "price".');
     expect(await refused('connect price.value sum.a')).toBe('price.value is already connected to sum.a.');
