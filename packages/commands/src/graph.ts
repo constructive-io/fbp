@@ -118,9 +118,11 @@ function portsOf(graph: Graph, scope: string, name: string): { inputs?: PortDef[
   return findDefinition(graph, target, context) ?? {};
 }
 
+// A definition that lists no ports takes any name (json:object's inputs are
+// whatever is wired to it), so only a non-empty list can refuse one.
 function known(ports: PortDef[] | undefined, { node: name, port: wanted }: PortRef, kind: string): PortDef | undefined {
   const found = ports?.find(candidate => candidate.name === wanted);
-  if (ports && !found) throw new Error(`${name} has no ${kind} "${wanted}".`);
+  if (ports?.length && !found) throw new Error(`${name} has no ${kind} "${wanted}".`);
   return found;
 }
 

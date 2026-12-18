@@ -72,6 +72,7 @@ describe('graph commands', () => {
         edges: [],
         definitions: [
           { context: '', name: 'join', category: 'text', inputs: [{ name: 'parts', type: 'string', multi: true }, { name: 'by', type: 'string' }] },
+          { context: '', name: 'object', category: 'json', inputs: [], outputs: [{ name: 'value', type: 'json' }] },
           { context: 'sql', name: 'join', category: 'text', inputs: [{ name: 'by', type: 'string', multi: true }], outputs: [{ name: 'text', type: 'string' }] },
         ],
       },
@@ -88,6 +89,10 @@ describe('graph commands', () => {
     await commands.runLine('connect a.value other.in; connect b.value other.in --add');
     expect(wires()).toEqual(['a>join.by', 'a>join.parts', 'b>join.parts', 'a>other.in', 'b>other.in']);
     await expect(commands.runLine('connect b.value join.sep')).rejects.toThrow('join has no input "sep".');
+
+    // A definition with no listed inputs takes any name.
+    await commands.runLine('add json:object obj; connect a.value obj.first; connect b.value obj.second');
+    expect(wires()).toEqual(expect.arrayContaining(['a>obj.first', 'b>obj.second']));
 
     // A node inside a subnet is looked up in the context the subnet gives it.
     store.update('/', graph => ({ ...graph, nodes: [...graph.nodes, { name: 'db', type: 'core:subnet', context: 'sql', nodes: [], edges: [] }] }));
