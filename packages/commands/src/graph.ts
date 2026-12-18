@@ -1,6 +1,8 @@
 import {
   addEdge,
   definitionType,
+  derivePorts,
+  findDefinition,
   getEdges,
   getNode,
   getNodeName,
@@ -9,6 +11,7 @@ import {
   type Graph,
   insertNode,
   isNodeType,
+  isRef,
   isSubnetType,
   joinPath,
   type Node,
@@ -18,6 +21,7 @@ import {
   removeNode,
   removeProp,
   renameNode,
+  resolveRef,
   setPosition,
   setProps,
 } from '@fbp/spec';
@@ -77,6 +81,34 @@ function ends(graph: Graph, from: string, to: string): { scope: string; src: Por
   return { scope: src.scope, src: src.ref, dst: dst.ref };
 }
 
+// The properties outside `path` that take their value from it or a node in it.
+function users(graph: Graph, path: string): string[] {
+  const inside = (other: string) => other === path || other.startsWith(`${path}/`);
+  const walk = (nodes: Node[] | undefined, scope: string): string[] =>
+    (nodes ?? []).flatMap(node => {
+      const at = joinPath([...parsePath(scope), node.name]);
+      if (inside(at)) return [];
+      const held = (node.props ?? []).filter(prop => {
+        if (!isRef(prop.value)) return false;
+        try {
+          return inside(resolveRef(scope, prop.value.ref).path);
+        } catch {
+          return false;
+        }
+      });
+      return [...held.map(prop => `${shown(at)}.${prop.name}`), ...walk(node.nodes, at)];
+    });
+  return walk(graph.nodes, '/');
+}
+
+// Whether an input takes many wires. A type the graph has no definition of
+// is taken to have single inputs.
+function isMulti(graph: Graph, scope: string, { node: name, port: input }: PortRef): boolean {
+  const target = getNodes(graph, scope).find(sibling => sibling.name === name)!;
+  const inputs = isSubnetType(target.type) ? derivePorts(target).inputs : findDefinition(graph, target)?.inputs;
+  return inputs?.find(candidate => candidate.name === input)?.multi === true;
+}
+
 const sameEnd = (a: PortRef, b: PortRef) => a.node === b.node && a.port === b.port;
 
 const node = arg.string().options(nodePaths);
@@ -123,8 +155,11 @@ const remove = defineCommand({
   title: 'Remove a node and its connections',
   args: { node },
   run(store: GraphStore, args) {
-    const path = need(graphOf(store), args.node);
-    store.update('/', graph => removeNode(graph, path));
+    const graph = graphOf(store);
+    const path = need(graph, args.node);
+    const used = users(graph, path);
+    if (used.length) throw new Error(`${args.node} is used by ${used.join(', ')}. Unset ${used.length > 1 ? 'them' : 'it'} first.`);
+    store.update('/', current => removeNode(current, path));
   },
 });
 
@@ -152,13 +187,21 @@ const move = defineCommand({
 
 const connect = defineCommand({
   title: 'Connect an output to an input',
-  args: { from: port, to: port },
-  run(store: GraphStore, { from, to }) {
+  description: 'An input takes one wire, so the one it had is replaced, unless its type says it takes many.',
+  args: {
+    from: port,
+    to: port,
+    add: arg.boolean().optional().describe('Keep the wires the input has, for an input that takes many'),
+  },
+  run(store: GraphStore, { from, to, add }) {
     const graph = graphOf(store);
     const { scope, src, dst } = ends(graph, from, to);
     if (getEdges(graph, scope).some(edge => sameEnd(edge.src, src) && sameEnd(edge.dst, dst)))
       throw new Error(`${from} is already connected to ${to}.`);
-    store.update('/', current => addEdge(current, scope, { src, dst }) as Graph);
+    const replaced = add || isMulti(graph, scope, dst) ? [] : getEdges(graph, scope).filter(edge => sameEnd(edge.dst, dst));
+    store.update('/', current =>
+      addEdge(replaced.reduce((next, edge) => removeEdge(next, scope, edge.src, edge.dst), current), scope, { src, dst }) as Graph
+    );
   },
 });
 

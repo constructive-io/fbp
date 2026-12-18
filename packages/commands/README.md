@@ -34,10 +34,10 @@ await commands.runLine('ls'); // what the commands said, as text
 | Command | Arguments | Does |
 | --- | --- | --- |
 | `graph.add` | `type`, `name?`, `--in`, `--x`, `--y`, `--props` | Adds a node; the name is made from the type when left out. Says the node's path |
-| `graph.remove` | `node` | Removes a node and its connections |
+| `graph.remove` | `node` | Removes a node and its connections. Refused while another node's property refers to it |
 | `graph.rename` | `node`, `to` | Renames a node and keeps its connections |
 | `graph.move` | `node`, `x`, `y` | Sets its position on the canvas |
-| `graph.connect` | `from`, `to` | Connects `node.port` to `node.port` in the same graph |
+| `graph.connect` | `from`, `to`, `--add` | Connects `node.port` to `node.port` in the same graph. The wire an input had is replaced, unless its definition says it takes many or `--add` is given |
 | `graph.disconnect` | `from`, `to` | Removes that connection |
 | `graph.set` | `node`, `prop`, `value` | Sets a property; the value is JSON, or text when it is not JSON |
 | `graph.unset` | `node`, `prop` | Removes a property |

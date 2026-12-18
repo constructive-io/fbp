@@ -65,6 +65,39 @@ describe('graph commands', () => {
     expect(pricing().edges).toEqual([]);
   });
 
+  it('replaces the wire on a single input and adds to one that takes many', async () => {
+    const store = createStore<Graph>(
+      {
+        nodes: [],
+        edges: [],
+        definitions: [{ context: '', name: 'join', category: 'text', inputs: [{ name: 'parts', type: 'string', multi: true }, { name: 'by', type: 'string' }] }],
+      },
+      { hasher: graphHasher, storage: createStorage(memoryBackend()) }
+    );
+    const commands = createCommands({ target: store, commands: graphCommands });
+    await commands.runLine('add const:string a; add const:string b; add text:join join; add other:thing other');
+    const wires = () => store.get()!.edges.map(({ src, dst }) => `${src.node}>${dst.node}.${dst.port}`);
+    await commands.runLine('connect a.value join.by; connect b.value join.by');
+    expect(wires()).toEqual(['b>join.by']);
+    commands.run('graph.undo');
+    expect(wires()).toEqual(['a>join.by']);
+    await commands.runLine('connect a.value join.parts; connect b.value join.parts');
+    await commands.runLine('connect a.value other.in; connect b.value other.in --add');
+    expect(wires()).toEqual(['a>join.by', 'a>join.parts', 'b>join.parts', 'a>other.in', 'b>other.in']);
+  });
+
+  it('refuses to remove a node a property still takes its value from', async () => {
+    const { store, commands } = setup();
+    await commands.runLine('add const:number price; add core:subnet pricing; add math:add sum --in pricing');
+    await commands.runLine(`set pricing/sum a '{"ref": "../price"}'; add math:add total --props '{"a": {"ref": "pricing/sum"}}'`);
+    const before = store.get();
+    await expect(commands.runLine('remove price')).rejects.toThrow('price is used by pricing/sum.a. Unset it first.');
+    await expect(commands.runLine('remove pricing')).rejects.toThrow('pricing is used by total.a. Unset it first.');
+    expect(store.get()).toBe(before);
+    await commands.runLine('unset total a; remove pricing; remove price');
+    expect(store.get()!.nodes.map(node => node.name)).toEqual(['total']);
+  });
+
   it('is one undo step per command, and saves and loads', async () => {
     const { store, commands } = setup();
     await commands.runLine(PRICING);
@@ -115,7 +148,7 @@ describe('graph commands', () => {
     expect(await commands.runLine('help move')).toBe(
       ['graph.move <node> <x> <y>', '  Move a node on the canvas', '  --node', '  --x', '  --y'].join('\n')
     );
-    expect(await commands.runLine('help')).toContain('graph.connect <from> <to>  Connect an output to an input');
+    expect(await commands.runLine('help')).toContain('graph.connect <from> <to> [--add]  Connect an output to an input');
   });
 });
 
