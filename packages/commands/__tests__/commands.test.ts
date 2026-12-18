@@ -94,6 +94,10 @@ describe('graph commands', () => {
     await commands.runLine('add json:object obj; connect a.value obj.first; connect b.value obj.second');
     expect(wires()).toEqual(expect.arrayContaining(['a>obj.first', 'b>obj.second']));
 
+    // A subnet has only the ports its boundary nodes give it.
+    await commands.runLine('add core:subnet empty');
+    await expect(commands.runLine('connect empty.out obj.third')).rejects.toThrow('empty has no output "out".');
+
     // A node inside a subnet is looked up in the context the subnet gives it.
     store.update('/', graph => ({ ...graph, nodes: [...graph.nodes, { name: 'db', type: 'core:subnet', context: 'sql', nodes: [], edges: [] }] }));
     await commands.runLine('add const:string a --in db; add const:string b --in db; add text:join join --in db; add text:join next --in db');
