@@ -70,7 +70,10 @@ describe('graph commands', () => {
       {
         nodes: [],
         edges: [],
-        definitions: [{ context: '', name: 'join', category: 'text', inputs: [{ name: 'parts', type: 'string', multi: true }, { name: 'by', type: 'string' }] }],
+        definitions: [
+          { context: '', name: 'join', category: 'text', inputs: [{ name: 'parts', type: 'string', multi: true }, { name: 'by', type: 'string' }] },
+          { context: 'sql', name: 'join', category: 'text', inputs: [{ name: 'by', type: 'string', multi: true }], outputs: [{ name: 'text', type: 'string' }] },
+        ],
       },
       { hasher: graphHasher, storage: createStorage(memoryBackend()) }
     );
@@ -84,6 +87,14 @@ describe('graph commands', () => {
     await commands.runLine('connect a.value join.parts; connect b.value join.parts');
     await commands.runLine('connect a.value other.in; connect b.value other.in --add');
     expect(wires()).toEqual(['a>join.by', 'a>join.parts', 'b>join.parts', 'a>other.in', 'b>other.in']);
+    await expect(commands.runLine('connect b.value join.sep')).rejects.toThrow('join has no input "sep".');
+
+    // A node inside a subnet is looked up in the context the subnet gives it.
+    store.update('/', graph => ({ ...graph, nodes: [...graph.nodes, { name: 'db', type: 'core:subnet', context: 'sql', nodes: [], edges: [] }] }));
+    await commands.runLine('add const:string a --in db; add const:string b --in db; add text:join join --in db; add text:join next --in db');
+    await commands.runLine('connect db/a.value db/join.by; connect db/b.value db/join.by');
+    expect(store.get()!.nodes.find(node => node.name === 'db')!.edges).toHaveLength(2);
+    await expect(commands.runLine('connect db/join.txt db/next.by')).rejects.toThrow('join has no output "txt".');
   });
 
   it('refuses to remove a node a property still takes its value from', async () => {

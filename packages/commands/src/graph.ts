@@ -16,6 +16,7 @@ import {
   joinPath,
   type Node,
   parsePath,
+  type PortDef,
   type PortRef,
   removeEdge,
   removeNode,
@@ -101,12 +102,26 @@ function users(graph: Graph, path: string): string[] {
   return walk(graph.nodes, '/');
 }
 
-// Whether an input takes many wires. A type the graph has no definition of
-// is taken to have single inputs.
-function isMulti(graph: Graph, scope: string, { node: name, port: input }: PortRef): boolean {
+// The ports of a node in `scope`, when the graph says what they are: a subnet's
+// are derived, another node's are its definition's, found in the context the
+// node inherits from the subnets around it.
+function portsOf(graph: Graph, scope: string, name: string): { inputs?: PortDef[]; outputs?: PortDef[] } {
   const target = getNodes(graph, scope).find(sibling => sibling.name === name)!;
-  const inputs = isSubnetType(target.type) ? derivePorts(target).inputs : findDefinition(graph, target)?.inputs;
-  return inputs?.find(candidate => candidate.name === input)?.multi === true;
+  if (isSubnetType(target.type)) return derivePorts(target);
+  let context = graph.context ?? '';
+  let nodes = graph.nodes;
+  for (const segment of parsePath(scope)) {
+    const parent = nodes.find(node => node.name === segment)!;
+    context = parent.context || context;
+    nodes = parent.nodes ?? [];
+  }
+  return findDefinition(graph, target, context) ?? {};
+}
+
+function known(ports: PortDef[] | undefined, { node: name, port: wanted }: PortRef, kind: string): PortDef | undefined {
+  const found = ports?.find(candidate => candidate.name === wanted);
+  if (ports && !found) throw new Error(`${name} has no ${kind} "${wanted}".`);
+  return found;
 }
 
 const sameEnd = (a: PortRef, b: PortRef) => a.node === b.node && a.port === b.port;
@@ -198,7 +213,10 @@ const connect = defineCommand({
     const { scope, src, dst } = ends(graph, from, to);
     if (getEdges(graph, scope).some(edge => sameEnd(edge.src, src) && sameEnd(edge.dst, dst)))
       throw new Error(`${from} is already connected to ${to}.`);
-    const replaced = add || isMulti(graph, scope, dst) ? [] : getEdges(graph, scope).filter(edge => sameEnd(edge.dst, dst));
+    known(portsOf(graph, scope, src.node).outputs, src, 'output');
+    // An input the graph has no definition of is taken to be single.
+    const multi = known(portsOf(graph, scope, dst.node).inputs, dst, 'input')?.multi === true;
+    const replaced = add || multi ? [] : getEdges(graph, scope).filter(edge => sameEnd(edge.dst, dst));
     store.update('/', current =>
       addEdge(replaced.reduce((next, edge) => removeEdge(next, scope, edge.src, edge.dst), current), scope, { src, dst }) as Graph
     );
