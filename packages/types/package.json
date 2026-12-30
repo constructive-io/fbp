@@ -33,6 +33,6 @@
     "@fbp/spec": "workspace:*"
   },
   "devDependencies": {
-    "makage": "0.1.9"
+    "makage": "0.8.3"
   }
 }

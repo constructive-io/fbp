@@ -35,7 +35,7 @@
   "devDependencies": {
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
-    "makage": "^0.1.12",
+    "makage": "^0.8.3",
     "typescript": "^5.7.0"
   },
   "homepage": "https://github.com/constructive-io/fbp",
